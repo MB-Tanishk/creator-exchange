@@ -11,7 +11,17 @@ export function isLoopback(hostname: string) {
 }
 
 export function getAppOrigin() {
-  const value = process.env.APP_ORIGIN;
+  const vercelFallback =
+    process.env.VERCEL === "1"
+      ? process.env.VERCEL_ENV === "preview" && process.env.VERCEL_URL
+        ? `https://${process.env.VERCEL_URL}`
+        : process.env.VERCEL_PROJECT_PRODUCTION_URL
+          ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+          : process.env.VERCEL_URL
+            ? `https://${process.env.VERCEL_URL}`
+            : undefined
+      : undefined;
+  const value = process.env.APP_ORIGIN?.trim() || vercelFallback;
   if (!value) return null;
   try {
     const url = new URL(value);

@@ -13,6 +13,10 @@ type HookPayload = {
   user?: {
     id?: string;
     email?: string;
+    user_metadata?: {
+      display_name?: string;
+      full_name?: string;
+    };
   };
   email_data?: EmailData;
 };
@@ -46,7 +50,7 @@ const copyByAction: Record<string, { heading: string; message: string; buttonTex
   },
   signup: {
     heading: "Confirm your Like It Out account",
-    message: "Verify your email address using the link below to activate your account and welcome coins.",
+    message: "Verify your email address using the link below to activate your Like It Out account and claim your 100 welcome coins.",
     buttonText: "Confirm email",
   },
   recovery: {
@@ -227,7 +231,13 @@ export function buildSupermailboxAuthRequest(
         ? config.magicLinkTemplateKey
         : config.authTemplateKey;
   const otp = data?.token?.trim() ?? "";
-  const firstName = email.split("@")[0] || "Creator";
+  const rawName =
+    event.user?.user_metadata?.display_name?.trim() ||
+    event.user?.user_metadata?.full_name?.trim() ||
+    email.split("@")[0] ||
+    "Creator";
+  const firstWord = rawName.split(/\s+/)[0] || "Creator";
+  const firstName = firstWord.charAt(0).toUpperCase() + firstWord.slice(1);
   const currentYear = String(new Date().getUTCFullYear());
 
   if (config.mode === "manual") {
@@ -266,7 +276,13 @@ export function buildSupermailboxAuthRequest(
         message: copy.message,
         buttonText: copy.buttonText,
         actionUrl,
+        ConfirmationURL: actionUrl,
+        confirmation_url: actionUrl,
+        verify_url: actionUrl,
+        magic_link: actionUrl,
         otp,
+        Token: otp,
+        token: otp,
         first_name: firstName,
         action_url: actionUrl,
         verification_url: actionUrl,

@@ -84,6 +84,7 @@ export async function signIn(form: FormData) {
       options: { emailRedirectTo: callbackUrl },
     });
     if (!error) {
+      for (const write of cookieWrites) write();
       redirect(buildAuthRedirect(originPath, "signin", "verify-resent"));
     }
     redirect(buildAuthRedirect(originPath, "signin", mapSupabaseAuthError(error)));
