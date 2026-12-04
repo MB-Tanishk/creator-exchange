@@ -26,7 +26,7 @@ export function getAppOrigin() {
 export function getAuthCookieOptions(supabaseUrl: string): CookieOptionsWithName {
   const provider = new URL(supabaseUrl);
   const name = isLoopback(provider.hostname) && provider.port && provider.port !== "54321"
-    ? `creator-exchange-auth-${provider.port}`
+    ? `like-it-out-auth-${provider.port}`
     : undefined;
   return {
     name,

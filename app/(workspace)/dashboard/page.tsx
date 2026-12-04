@@ -1,11 +1,14 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { languages, niches } from "@/lib/campaigns/listings";
 import { getMember } from "@/lib/identity/member";
+import { readUserMetadataProfile } from "@/lib/identity/profile";
 import { readBalance } from "@/lib/credits/wallet";
 import { signOut } from "@/app/sign-in/actions";
 import { ui } from "@/app/ui";
 import { Icon } from "@/app/ui-icon";
 import { SubmitButton } from "@/app/submit-button";
+import { OnboardingCard } from "./onboarding-card";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Overview" };
@@ -42,12 +45,14 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   }
 
   const { account, client } = member;
-  const [balance, listings, profile] = await Promise.all([
+  const [balance, listings, profile, authUser] = await Promise.all([
     readBalance(client, account.id),
     client.from("campaigns").select("id", { count: "exact", head: true }).eq("owner_id", account.id).eq("state", "active"),
     client.from("creator_profiles").select("display_name").eq("user_id", account.id).maybeSingle(),
+    client.auth.getUser(),
   ]);
   const staff = account.roles.some((role) => role === "admin" || role === "super_admin" || role === "moderator");
+  const metadataProfile = readUserMetadataProfile(authUser.data.user?.user_metadata);
 
   return (
     <section aria-labelledby="dashboard-heading">
@@ -67,6 +72,24 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         <p className="mb-4 rounded-xl bg-sky px-4 py-3 text-[0.92rem] font-semibold text-ink" role="alert">
           Sign-out could not finish. Try again when the service is available.
         </p>
+      )}
+      {auth === "password-updated" && (
+        <p className="mb-4 rounded-xl bg-mint px-4 py-3 text-[0.92rem] font-semibold text-success" role="status">
+          Your password has been updated.
+        </p>
+      )}
+
+      {!profile.data && !profile.error && (
+        <OnboardingCard
+          email={account.email}
+          initialDisplayName={metadataProfile.displayName}
+          initialPhoneNumber={metadataProfile.phoneNumber}
+          initialNiche={metadataProfile.niche}
+          initialLanguage={metadataProfile.language}
+          initialIsPublic={metadataProfile.isPublic}
+          niches={niches}
+          languages={languages}
+        />
       )}
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">

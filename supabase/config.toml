@@ -13,8 +13,7 @@ major_version = 17
 enabled = false
 
 [local_smtp]
-enabled = true
-port = 54324
+enabled = false
 
 [auth]
 enabled = true
@@ -27,5 +26,5 @@ enable_signup = true
 enable_confirmations = true
 
 [auth.email.template.invite]
-subject = "You're invited to Creator Exchange"
+subject = "You're invited to Like It Out"
 content_path = "./supabase/templates/invite.html"

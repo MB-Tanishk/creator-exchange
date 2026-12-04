@@ -1,6 +1,6 @@
 # Business model
 
-Creator Exchange is a free, points-based marketplace. A member can both list their own public post links and engage with other members’ posts.
+Like It Out is a free, points-based marketplace. A member can both list their own public post links and engage with other members’ posts.
 
 | Activity | Points |
 | --- | ---: |

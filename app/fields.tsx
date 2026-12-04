@@ -32,7 +32,17 @@ export function StatusMessage({
   messages: Record<string, string>;
 }) {
   if (!status || !Object.hasOwn(messages, status)) return null;
-  const errors = ["invalid", "failed", "expired", "unavailable", "duplicate", "closed", "insufficient"];
+  const errors = [
+    "invalid",
+    "failed",
+    "expired",
+    "unavailable",
+    "duplicate",
+    "closed",
+    "insufficient",
+    "weak-password",
+    "password-mismatch",
+  ];
   const isError = errors.includes(status);
   return (
     <p

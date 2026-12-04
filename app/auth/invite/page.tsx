@@ -31,7 +31,7 @@ export default async function InvitePage({
         />
       ) : (
         <>
-          <p className="mb-4 text-muted">Confirm your invitation to join Creator Exchange.</p>
+          <p className="mb-4 text-muted">Confirm your invitation to join Like It Out.</p>
           <InviteForm />
           <noscript><p className="mt-3 text-sm text-muted">Enable JavaScript to accept your invitation.</p></noscript>
         </>

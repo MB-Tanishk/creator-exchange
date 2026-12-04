@@ -4,7 +4,7 @@ import { ui } from "@/app/ui";
 
 export const metadata: Metadata = {
   title: "Data Deletion",
-  description: "Instructions and callback confirmation status for deleting Creator Exchange data and social connections.",
+  description: "Instructions and callback confirmation status for deleting Like It Out data and social connections.",
 };
 
 export default async function DataDeletionPage({
@@ -43,7 +43,7 @@ export default async function DataDeletionPage({
           <h2 className="mb-2 text-lg">1. Remove listings or hide your profile immediately</h2>
           <ol className="m-0 grid list-decimal gap-2 pl-5 text-muted">
             <li>
-              Sign in to Creator Exchange and open <Link className={ui.textLink} href="/listings">My listings</Link> to
+              Sign in to Like It Out and open <Link className={ui.textLink} href="/listings">My listings</Link> to
               permanently remove any published post or draft.
             </li>
             <li>
@@ -59,7 +59,7 @@ export default async function DataDeletionPage({
           <ol className="m-0 grid list-decimal gap-2 pl-5 text-muted">
             <li>Open your Facebook or Instagram account <strong className="text-ink">Settings and privacy</strong>.</li>
             <li>Go to <strong className="text-ink">Apps and Websites</strong> (or <strong className="text-ink">Website permissions</strong>).</li>
-            <li>Select <strong className="text-ink">Creator Exchange</strong> and choose <strong className="text-ink">Remove</strong>.</li>
+            <li>Select <strong className="text-ink">Like It Out</strong> and choose <strong className="text-ink">Remove</strong>.</li>
             <li>
               Meta notifies our automated data-deletion callback endpoint, revokes app authorization, and provides a
               confirmation link back to this page.

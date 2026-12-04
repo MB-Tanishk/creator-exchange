@@ -35,28 +35,28 @@ const MAX_WEBHOOK_AGE_SECONDS = 300;
 
 const copyByAction: Record<string, { heading: string; message: string; buttonText: string }> = {
   invite: {
-    heading: "You're invited to Creator Exchange",
-    message: "Open Creator Exchange and confirm your invitation to join the pilot.",
+    heading: "You're invited to Like It Out",
+    message: "Open Like It Out and confirm your invitation to join the pilot.",
     buttonText: "Open your invitation",
   },
   magiclink: {
-    heading: "Sign in to Creator Exchange",
+    heading: "Sign in to Like It Out",
     message: "Use the button below to finish signing in from the same browser you requested it.",
-    buttonText: "Sign in to Creator Exchange",
+    buttonText: "Sign in to Like It Out",
   },
   signup: {
-    heading: "Confirm your Creator Exchange account",
+    heading: "Confirm your Like It Out account",
     message: "Verify your email address using the link below to activate your account and welcome coins.",
     buttonText: "Confirm email",
   },
   recovery: {
-    heading: "Recover your Creator Exchange access",
-    message: "Use the link below to sign back in to your Creator Exchange account.",
-    buttonText: "Continue to Creator Exchange",
+    heading: "Recover your Like It Out access",
+    message: "Use the link below to sign back in to your Like It Out account.",
+    buttonText: "Continue to Like It Out",
   },
   email_change: {
     heading: "Confirm your email change",
-    message: "Confirm this email update for your Creator Exchange account.",
+    message: "Confirm this email update for your Like It Out account.",
     buttonText: "Confirm new email",
   },
 };
@@ -91,15 +91,19 @@ function renderAuthEmailHtml(params: {
   const buttonText = escapeHtml(params.buttonText);
   const actionUrl = escapeHtml(params.actionUrl);
   const otp = params.otp ? escapeHtml(params.otp) : "";
+  const year = String(new Date().getUTCFullYear());
 
   return [
-    '<div style="font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;max-width:520px;margin:0 auto;padding:24px;color:#172235;line-height:1.55;">',
-    `<h1 style="font-size:22px;margin:0 0 12px;">${heading}</h1>`,
-    `<p style="margin:0 0 20px;color:#4b5a6d;">${message}</p>`,
-    `<p style="margin:0 0 20px;"><a href="${actionUrl}" style="display:inline-block;padding:12px 20px;border-radius:999px;background:#4536b2;color:#ffffff;font-weight:700;text-decoration:none;">${buttonText}</a></p>`,
-    otp ? `<p style="margin:0 0 16px;font-size:14px;color:#4b5a6d;">One-time code: <strong style="color:#172235;">${otp}</strong></p>` : "",
-    `<p style="margin:0;font-size:12px;color:#4b5a6d;word-break:break-all;">If the button does not open, copy this link into the same browser:<br/><a href="${actionUrl}" style="color:#4536b2;">${actionUrl}</a></p>`,
-    "</div>",
+    '<!doctype html><html lang="en"><body style="margin:0;padding:0;background-color:#f5f7fb;font-family:-apple-system,BlinkMacSystemFont,\'Segoe UI\',Roboto,Helvetica,Arial,sans-serif;color:#172235;">',
+    '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#f5f7fb;padding:32px 16px;"><tr><td align="center">',
+    '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:560px;background-color:#ffffff;border:1px solid #d4dce7;border-radius:16px;padding:36px 32px;">',
+    `<tr><td style="font-size:26px;line-height:1.2;font-weight:800;letter-spacing:-0.02em;color:#172235;padding-bottom:14px;">${heading}</td></tr>`,
+    `<tr><td style="font-size:15px;line-height:1.6;color:#4b5a6d;padding-bottom:22px;">${message}</td></tr>`,
+    `<tr><td style="padding-bottom:22px;"><a href="${actionUrl}" target="_blank" rel="noopener noreferrer" style="display:inline-block;background-color:#4536b2;color:#ffffff;font-size:15px;font-weight:700;line-height:1;text-decoration:none;padding:14px 24px;border-radius:999px;">${buttonText}</a></td></tr>`,
+    otp ? `<tr><td style="font-size:14px;line-height:1.6;color:#4b5a6d;padding-bottom:18px;">One-time code: <strong style="color:#172235;">${otp}</strong></td></tr>` : "",
+    `<tr><td style="font-size:13px;line-height:1.6;color:#4b5a6d;padding-top:18px;padding-bottom:18px;border-top:1px solid #e6ecf3;">If the button does not work, copy and paste this link into the same browser:<br /><a href="${actionUrl}" style="color:#4536b2;word-break:break-all;">${actionUrl}</a></td></tr>`,
+    `<tr><td style="font-size:12px;line-height:1.6;color:#6b7a8d;text-align:center;border-top:1px solid #e6ecf3;padding-top:18px;">Like It Out &copy; ${year}</td></tr>`,
+    "</table></td></tr></table></body></html>",
   ].join("");
 }
 
@@ -127,9 +131,11 @@ function readHookConfig(): HookConfig | null {
     return null;
   }
 
-  const authTemplateKey = process.env.SUPERMAILBOX_AUTH_TEMPLATE_KEY?.trim() || "LikeItOut";
-  const magicLinkTemplateKey = process.env.SUPERMAILBOX_MAGIC_LINK_TEMPLATE_KEY?.trim() || authTemplateKey;
-  const inviteTemplateKey = process.env.SUPERMAILBOX_INVITE_TEMPLATE_KEY?.trim() || authTemplateKey;
+  const authTemplateKey = process.env.SUPERMAILBOX_AUTH_TEMPLATE_KEY?.trim() || "account_verification_mx8tkn77";
+  const magicLinkTemplateKey =
+    process.env.SUPERMAILBOX_MAGIC_LINK_TEMPLATE_KEY?.trim() || "untitled_email_template_mx8uefrw";
+  const inviteTemplateKey =
+    process.env.SUPERMAILBOX_INVITE_TEMPLATE_KEY?.trim() || "untitled_email_template_mx8ub214";
   const appOrigin = getAppOrigin()?.origin ?? "";
 
   return {
@@ -250,9 +256,11 @@ export function buildSupermailboxAuthRequest(
     body: {
       to: email,
       templateKey,
+      productCode: "likeitout",
+      fromName: "LikeItOut",
       idempotencyKey: `supabase-auth-${webhookId}`,
       variables: {
-        appName: "Creator Exchange",
+        appName: "Like It Out",
         actionType,
         heading: copy.heading,
         message: copy.message,
@@ -263,7 +271,7 @@ export function buildSupermailboxAuthRequest(
         action_url: actionUrl,
         verification_url: actionUrl,
         otp_code: otp,
-        company_name: "Creator Exchange",
+        company_name: "Like It Out",
         company_address: "India",
         current_year: currentYear,
       },

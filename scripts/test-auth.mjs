@@ -1,19 +1,65 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { createServer } from "node:net";
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 
-const dir = mkdtempSync(join(tmpdir(), "creator-exchange-auth-test-"));
-const project = `creator-exchange-auth-${process.pid}`;
+const dir = mkdtempSync(join(tmpdir(), "like-it-out-auth-test-"));
+const project = `like-it-out-auth-${process.pid}`;
 const app = `${project}-app`;
-const image = "creator-exchange:auth-test";
+const image = "like-it-out:auth-test";
 const origin = "http://localhost:55400";
 const authUrl = "http://127.0.0.1:55421";
-const mailpit = "http://127.0.0.1:55424/api/v1";
+const smtpPort = 55425;
 const authContainer = `supabase_auth_${project}`;
 let localStackStarted = false;
+const capturedEmails = [];
+
+function startSmtpCapture() {
+  const server = createServer((socket) => {
+    let buffer = "";
+    let inData = false;
+    let rawMessage = "";
+    socket.write("220 localhost ESMTP\r\n");
+    socket.on("data", (chunk) => {
+      buffer += chunk.toString("utf8");
+      while (true) {
+        if (inData) {
+          const endIdx = buffer.indexOf("\r\n.\r\n");
+          if (endIdx === -1) break;
+          rawMessage += buffer.slice(0, endIdx);
+          buffer = buffer.slice(endIdx + 5);
+          inData = false;
+          capturedEmails.push(rawMessage);
+          rawMessage = "";
+          socket.write("250 2.0.0 Ok\r\n");
+          continue;
+        }
+        const lineIdx = buffer.indexOf("\r\n");
+        if (lineIdx === -1) break;
+        const line = buffer.slice(0, lineIdx);
+        buffer = buffer.slice(lineIdx + 2);
+        const upper = line.toUpperCase();
+        if (upper.startsWith("EHLO")) socket.write("250-localhost\r\n250 AUTH PLAIN\r\n");
+        else if (upper.startsWith("HELO")) socket.write("250 localhost\r\n");
+        else if (upper.startsWith("AUTH")) socket.write("235 2.7.0 Authentication successful\r\n");
+        else if (upper.startsWith("MAIL FROM") || upper.startsWith("RCPT TO")) socket.write("250 2.1.0 Ok\r\n");
+        else if (upper === "DATA") {
+          inData = true;
+          socket.write("354 End data with <CR><LF>.<CR><LF>\r\n");
+        } else if (upper === "QUIT") {
+          socket.write("221 2.0.0 Bye\r\n");
+          socket.end();
+        } else {
+          socket.write("250 Ok\r\n");
+        }
+      }
+    });
+  });
+  return new Promise((resolve) => server.listen(smtpPort, "0.0.0.0", () => resolve(server)));
+}
 
 function run(program, args, quiet = false) {
   try {
@@ -88,10 +134,10 @@ async function submit(path, action, jar, values = {}) {
 }
 
 async function followMagicLink(email, jar) {
-  const messages = await fetch(mailpit + "/search?query=" + encodeURIComponent("to:" + email)).then(r => r.json());
-  assert.ok(messages.messages.length > 0, "Mailpit received the test message");
-  const message = await fetch(mailpit + "/message/" + messages.messages[0].ID).then(r => r.json());
-  const href = message.HTML.match(/href="([^"]+\/auth\/v1\/verify[^"]+)"/)?.[1]?.replaceAll("&amp;", "&");
+  const raw = capturedEmails.findLast((msg) => msg.toLowerCase().includes(email.toLowerCase()));
+  assert.ok(raw, "Test SMTP listener received the test message");
+  const decoded = raw.replace(/=\r?\n/g, "").replace(/=([0-9A-Fa-f]{2})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
+  const href = decoded.match(/href="([^"]+\/auth\/v1\/verify[^"]+)"/)?.[1]?.replaceAll("&amp;", "&");
   assert.ok(href, "Email contains a magic link");
   const link = new URL(href);
   assert.equal(link.origin, authUrl);
@@ -116,7 +162,9 @@ async function assertMember(jar, expectedId) {
   return member.id;
 }
 
+let smtpServer;
 try {
+  smtpServer = await startSmtpCapture();
   run("docker", ["build", "-t", image, "."]);
   cpSync("supabase", join(dir, "supabase"), {
     recursive: true,
@@ -126,14 +174,17 @@ try {
   const localConfig = readFileSync(configFile, "utf8")
     .replace(/project_id = ".*"/, `project_id = "${project}"`)
     .replaceAll("54320", "55420").replaceAll("54321", "55421")
-    .replaceAll("54322", "55422").replaceAll("54324", "55424")
+    .replaceAll("54322", "55422")
     .replaceAll("localhost:3000", "localhost:55400")
     // A test-only short lifetime enters the SDK refresh window in ~30 seconds.
     .replace("[auth]\n", "[auth]\njwt_expiry = 120\n")
-    .replace("[auth.email]\n", '[auth.email]\nmax_frequency = "10s"\n');
+    .replace(
+      "[auth.email]\n",
+      `[auth.email.smtp]\nenabled = true\nhost = "host.docker.internal"\nport = ${smtpPort}\nuser = "test"\npass = "test"\nadmin_email = "auth@example.test"\nsender_name = "Like It Out"\n\n[auth.email]\nmax_frequency = "10s"\n`,
+    );
   writeFileSync(configFile, localConfig);
   localStackStarted = true;
-  cli("start", "--exclude", "realtime,storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor");
+  cli("start", "--exclude", "realtime,storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor,mailpit");
   const status = JSON.parse(cli("status", "-o", "json"));
   const key = status.PUBLISHABLE_KEY;
   assert.ok(key, "The disposable stack supplied a publishable key");
@@ -170,7 +221,7 @@ try {
 
   const callback = await followMagicLink(email, jar);
   assert.equal(redirectTarget(callback).pathname, "/dashboard", "The original link works after a rejected resend");
-  const sessionCookies = callback.headers.getSetCookie().filter(c => /^creator-exchange-auth-55421(?:[.=])/.test(c));
+  const sessionCookies = callback.headers.getSetCookie().filter(c => /^like-it-out-auth-55421(?:[.=])/.test(c));
   assert.ok(sessionCookies.length);
   assert.ok(sessionCookies.every(c => /;\s*HttpOnly/i.test(c) && /;\s*SameSite=Lax/i.test(c)));
   const id = await assertMember(jar);
@@ -266,6 +317,7 @@ try {
   assert.ok(fees.every(t => t.amount === -25));
   console.log("Publication fee, free drafts, wallet history and concurrent spend protection passed.");
 } finally {
+  smtpServer?.close();
   try { run("docker", ["rm", "-f", app], true); } catch { /* Test app may not have started. */ }
   if (localStackStarted) {
     cli("stop", "--project-id", project, "--no-backup");

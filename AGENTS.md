@@ -1,4 +1,4 @@
-# Creator Exchange engineering instructions
+# Like It Out engineering instructions
 
 ## Current phase
 

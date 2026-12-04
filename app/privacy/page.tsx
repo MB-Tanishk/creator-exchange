@@ -4,7 +4,7 @@ import { ui } from "@/app/ui";
 
 export const metadata: Metadata = {
   title: "Privacy Policy",
-  description: "How Creator Exchange handles account, profile, listing, wallet, and optional social connection data.",
+  description: "How Like It Out handles account, profile, listing, wallet, and optional social connection data.",
 };
 
 export default function PrivacyPolicyPage() {
@@ -24,11 +24,12 @@ export default function PrivacyPolicyPage() {
 
       <div className={`${ui.card} grid gap-6 text-[0.95rem] leading-relaxed text-ink`}>
         <section>
-          <h2 className="mb-2 text-lg">1. What Creator Exchange collects</h2>
+          <h2 className="mb-2 text-lg">1. What Like It Out collects</h2>
           <ul className="m-0 grid list-disc gap-2 pl-5 text-muted">
             <li>
-              <strong className="text-ink">Account and sign-in data:</strong> Your verified email address and internal
-              account identifier used to issue email magic links and keep your session active.
+              <strong className="text-ink">Account and sign-in data:</strong> Your verified email address, optional private
+              mobile number, and internal account identifier used to issue email magic links, support your account, and
+              keep your session active.
             </li>
             <li>
               <strong className="text-ink">Creator profile (optional public visibility):</strong> Display name, niche,
@@ -43,7 +44,7 @@ export default function PrivacyPolicyPage() {
             <li>
               <strong className="text-ink">Internal coin ledger:</strong> Your internal point balance and immutable
               credit/debit entries (such as the one-time 100-coin welcome grant and 25-coin listing publish fee).
-              Creator Exchange does not process cash payments, subscriptions, or bank/card details.
+              Like It Out does not process cash payments, subscriptions, or bank/card details.
             </li>
           </ul>
         </section>

@@ -18,9 +18,14 @@ export default function Home() {
         <p className="my-5 max-w-[36ch] text-[1.09rem] text-muted">
           Discover work across niches and languages, then share a public post of your own.
         </p>
-        <Link className={ui.btnPrimary} href="/sign-in">
-          Continue with email <Icon name="arrow" size={18} />
-        </Link>
+        <div className="flex flex-wrap items-center gap-3">
+          <Link className={ui.btnPrimary} href="/sign-up">
+            Create account <Icon name="arrow" size={18} />
+          </Link>
+          <Link className={ui.btnSecondary} href="/sign-in">
+            Sign in
+          </Link>
+        </div>
       </div>
       <div className="min-w-0 divide-y divide-line border-y border-field-line">
         <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-4 py-4 sm:py-5">

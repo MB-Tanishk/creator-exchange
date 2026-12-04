@@ -23,4 +23,4 @@ YouLikeFans is the closest documented match for the specific combination of exte
 
 ## Implications for the current PRD
 
-Creator Exchange uses the public post link and points-for-engagement model. Its launch amounts are defined in the [business model](04-business-model.md). A public counter change cannot attribute an action to an individual. Network-specific verification and policy review remain open. [YouTube fake engagement policy](https://support.google.com/youtube/answer/3399767)
+Like It Out uses the public post link and points-for-engagement model. Its launch amounts are defined in the [business model](04-business-model.md). A public counter change cannot attribute an action to an individual. Network-specific verification and policy review remain open. [YouTube fake engagement policy](https://support.google.com/youtube/answer/3399767)

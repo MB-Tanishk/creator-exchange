@@ -1,0 +1,1087 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Like It Out — India-First Creator Discovery &amp; Coin Community</title>
+    <link rel="icon" type="image/png" href="./favicon.png" />
+    <link rel="apple-touch-icon" href="./favicon.png" />
+    <meta
+      name="description"
+      content="Like It Out is a free, India-first community for creators to list public Instagram, Facebook, and YouTube posts, discover peers by niche and language, and track internal coins."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Manrope:wght@500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --paper: #ffffff;
+        --page: #f5f7fb;
+        --sky: #dceeff;
+        --lavender: #e9dcff;
+        --mint: #dbf4e8;
+        --ink: #172235;
+        --muted: #4b5a6d;
+        --line: #d4dce7;
+        --field-line: #8996a8;
+        --accent: #4536b2;
+        --accent-hover: #35238e;
+        --success: #22513d;
+        --display: "Barlow Condensed", "Manrope", ui-sans-serif, system-ui, sans-serif;
+        --body: "Manrope", ui-sans-serif, system-ui, sans-serif;
+        --radius: 16px;
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      html {
+        scroll-behavior: smooth;
+      }
+
+      body {
+        margin: 0;
+        background: var(--page);
+        color: var(--ink);
+        font-family: var(--body);
+        font-size: 1rem;
+        line-height: 1.6;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      ::selection {
+        background: var(--lavender);
+        color: var(--ink);
+      }
+
+      :focus-visible {
+        outline: 3px solid var(--accent);
+        outline-offset: 3px;
+      }
+
+      a {
+        color: inherit;
+      }
+
+      h1,
+      h2,
+      h3 {
+        margin-top: 0;
+        font-weight: 800;
+        line-height: 1.15;
+        letter-spacing: -0.025em;
+        overflow-wrap: anywhere;
+      }
+
+      p {
+        margin-top: 0;
+        overflow-wrap: anywhere;
+      }
+
+      .container {
+        width: min(100% - 2rem, 74rem);
+        margin-inline: auto;
+      }
+
+      .skip-link {
+        position: fixed;
+        top: 1rem;
+        left: 1rem;
+        z-index: 50;
+        padding: 0.65rem 1rem;
+        border-radius: 10px;
+        border: 1px solid var(--field-line);
+        background: var(--paper);
+        font-weight: 700;
+        text-decoration: none;
+        transform: translateY(-220%);
+      }
+
+      .skip-link:focus {
+        transform: translateY(0);
+      }
+
+      /* Header */
+      .site-header {
+        position: sticky;
+        top: 0;
+        z-index: 30;
+        background: rgba(255, 255, 255, 0.94);
+        backdrop-filter: blur(8px);
+        border-bottom: 1px solid var(--line);
+      }
+
+      .header-inner {
+        display: flex;
+        min-height: 68px;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1.25rem;
+      }
+
+      .brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.65rem;
+        text-decoration: none;
+        font-size: 1.05rem;
+        font-weight: 800;
+        letter-spacing: -0.025em;
+      }
+
+      .brand-mark {
+        display: inline-grid;
+        place-items: center;
+        width: 38px;
+        height: 38px;
+        border-radius: 11px;
+        background: var(--ink);
+        color: var(--paper);
+        flex: none;
+      }
+
+      .main-nav {
+        display: flex;
+        align-items: center;
+        gap: 1.4rem;
+      }
+
+      .main-nav a {
+        text-decoration: none;
+        font-size: 0.92rem;
+        font-weight: 700;
+        color: var(--muted);
+        transition: color 140ms ease;
+      }
+
+      .main-nav a:hover {
+        color: var(--ink);
+      }
+
+      .header-actions {
+        display: flex;
+        align-items: center;
+        gap: 0.65rem;
+      }
+
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.45rem;
+        min-height: 44px;
+        padding: 0.58rem 1.2rem;
+        border-radius: 999px;
+        border: 1px solid transparent;
+        font: inherit;
+        font-size: 0.9rem;
+        font-weight: 750;
+        line-height: 1.2;
+        text-decoration: none;
+        cursor: pointer;
+        transition: background-color 140ms ease, border-color 140ms ease, transform 120ms ease;
+      }
+
+      .btn:active {
+        transform: translateY(1px);
+      }
+
+      .btn-primary {
+        background: var(--accent);
+        color: var(--paper);
+      }
+
+      .btn-primary:hover {
+        background: var(--accent-hover);
+      }
+
+      .btn-secondary {
+        background: var(--paper);
+        border-color: var(--field-line);
+        color: var(--ink);
+      }
+
+      .btn-secondary:hover {
+        background: var(--sky);
+        border-color: var(--ink);
+      }
+
+      /* Hero */
+      .hero {
+        margin-block: 1.5rem 3.5rem;
+        padding: clamp(1.75rem, 5vw, 4.25rem);
+        border-radius: 26px;
+        border: 1px solid var(--line);
+        background: var(--sky);
+        display: grid;
+        grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+        gap: clamp(2rem, 5vw, 4.5rem);
+        align-items: center;
+      }
+
+      .hero h1 {
+        font-family: var(--display);
+        font-size: clamp(3.3rem, 7.6vw, 5.5rem);
+        line-height: 0.92;
+        letter-spacing: -0.015em;
+        max-width: 13ch;
+        margin-bottom: 1.15rem;
+        text-wrap: balance;
+      }
+
+      .hero-lead {
+        max-width: 44ch;
+        font-size: 1.08rem;
+        color: var(--muted);
+        margin-bottom: 1.65rem;
+      }
+
+      .hero-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.75rem;
+        align-items: center;
+        margin-bottom: 1.5rem;
+      }
+
+      .hero-trust {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem 1.25rem;
+        padding-top: 1.2rem;
+        border-top: 1px solid var(--field-line);
+        font-size: 0.88rem;
+        font-weight: 700;
+        color: var(--ink);
+      }
+
+      .hero-trust span {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+      }
+
+      /* Preview panel inside hero */
+      .hero-board {
+        background: var(--paper);
+        border: 1px solid var(--line);
+        border-radius: 20px;
+        padding: 1.35rem;
+        display: grid;
+        gap: 0.9rem;
+      }
+
+      .board-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        padding-bottom: 0.85rem;
+        border-bottom: 1px solid var(--line);
+      }
+
+      .board-top span.board-title {
+        font-size: 0.98rem;
+        font-weight: 800;
+      }
+
+      .coin-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        padding: 0.25rem 0.7rem;
+        border-radius: 999px;
+        background: var(--lavender);
+        font-size: 0.8rem;
+        font-weight: 800;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .preview-post {
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 0.9rem 1rem;
+        background: var(--page);
+        display: grid;
+        gap: 0.35rem;
+      }
+
+      .preview-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+      }
+
+      .preview-row .preview-title {
+        margin: 0;
+        font-size: 0.96rem;
+        font-weight: 800;
+        line-height: 1.3;
+      }
+
+      .tag {
+        display: inline-flex;
+        align-items: center;
+        padding: 0.16rem 0.6rem;
+        border-radius: 999px;
+        background: var(--sky);
+        font-size: 0.75rem;
+        font-weight: 800;
+      }
+
+      .tag.mint {
+        background: var(--mint);
+        color: var(--success);
+      }
+
+      .preview-meta {
+        margin: 0;
+        font-size: 0.82rem;
+        color: var(--muted);
+      }
+
+      /* Sections */
+      .section {
+        padding-block: 3.25rem;
+      }
+
+      .section-head {
+        max-width: 44rem;
+        margin-bottom: 2rem;
+      }
+
+      .section-head h2 {
+        font-size: 2rem;
+        margin-bottom: 0.6rem;
+      }
+
+      @media (min-width: 760px) {
+        .section-head h2 {
+          font-size: 2.45rem;
+        }
+      }
+
+      .section-head p {
+        margin: 0;
+        color: var(--muted);
+        font-size: 1.02rem;
+      }
+
+      /* How it works (editorial split rows, not 3 identical cards) */
+      .workflow-panel {
+        background: var(--paper);
+        border: 1px solid var(--line);
+        border-radius: 22px;
+        overflow: hidden;
+      }
+
+      .workflow-row {
+        display: grid;
+        grid-template-columns: 220px minmax(0, 1fr);
+        gap: 1rem 2rem;
+        padding: 1.5rem 1.75rem;
+        align-items: start;
+      }
+
+      .workflow-row + .workflow-row {
+        border-top: 1px solid var(--line);
+      }
+
+      .workflow-label {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.6rem;
+        font-weight: 800;
+        font-size: 0.95rem;
+        color: var(--ink);
+      }
+
+      .workflow-icon {
+        display: inline-grid;
+        place-items: center;
+        width: 38px;
+        height: 38px;
+        border-radius: 11px;
+        border: 1px solid var(--line);
+        background: var(--sky);
+        flex: none;
+      }
+
+      .workflow-row:nth-child(2) .workflow-icon {
+        background: var(--mint);
+      }
+
+      .workflow-row:nth-child(3) .workflow-icon {
+        background: var(--lavender);
+      }
+
+      .workflow-copy h3 {
+        margin-bottom: 0.3rem;
+        font-size: 1.12rem;
+      }
+
+      .workflow-copy p {
+        margin: 0;
+        color: var(--muted);
+        max-width: 62ch;
+      }
+
+      /* Features asymmetric grid */
+      .features-grid {
+        display: grid;
+        grid-template-columns: repeat(12, minmax(0, 1fr));
+        gap: 1rem;
+      }
+
+      .feature-block {
+        grid-column: span 6;
+        background: var(--paper);
+        border: 1px solid var(--line);
+        border-radius: 20px;
+        padding: 1.5rem;
+      }
+
+      .feature-block.wide {
+        grid-column: span 7;
+        background: var(--mint);
+      }
+
+      .feature-block.narrow {
+        grid-column: span 5;
+        background: var(--lavender);
+      }
+
+      .feature-block h3 {
+        font-size: 1.18rem;
+        margin-bottom: 0.45rem;
+      }
+
+      .feature-block p {
+        margin: 0;
+        color: var(--muted);
+        font-size: 0.95rem;
+      }
+
+      .feature-block.wide p,
+      .feature-block.narrow p {
+        color: var(--ink);
+        opacity: 0.86;
+      }
+
+      /* Coin Economy Table & Rules */
+      .economy-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+        gap: 1.25rem;
+        align-items: start;
+      }
+
+      .ledger-card {
+        background: var(--paper);
+        border: 1px solid var(--line);
+        border-radius: 20px;
+        padding: 1.5rem;
+      }
+
+      .ledger-list {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
+
+      .ledger-list li {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        padding-block: 0.9rem;
+        border-bottom: 1px solid var(--line);
+      }
+
+      .ledger-list li:first-child {
+        padding-top: 0;
+      }
+
+      .ledger-list li:last-child {
+        padding-bottom: 0;
+        border-bottom: 0;
+      }
+
+      .ledger-list strong {
+        display: block;
+        font-size: 0.98rem;
+      }
+
+      .ledger-list small {
+        display: block;
+        color: var(--muted);
+        font-size: 0.85rem;
+      }
+
+      .amount-badge {
+        flex: none;
+        border-radius: 999px;
+        padding: 0.28rem 0.78rem;
+        font-size: 0.84rem;
+        font-weight: 800;
+        font-variant-numeric: tabular-nums;
+        background: var(--sky);
+        color: var(--ink);
+      }
+
+      .amount-badge.credit {
+        background: var(--mint);
+        color: var(--success);
+      }
+
+      .amount-badge.debit {
+        background: var(--lavender);
+      }
+
+      .rules-box {
+        background: var(--ink);
+        color: var(--paper);
+        border-radius: 20px;
+        padding: 1.65rem;
+      }
+
+      .rules-box h3 {
+        font-size: 1.25rem;
+        margin-bottom: 0.85rem;
+      }
+
+      .rules-box ul {
+        margin: 0;
+        padding-left: 1.15rem;
+        display: grid;
+        gap: 0.65rem;
+        font-size: 0.93rem;
+        color: rgba(255, 255, 255, 0.88);
+      }
+
+      /* Platforms */
+      .platforms-wrap {
+        background: var(--paper);
+        border: 1px solid var(--line);
+        border-radius: 20px;
+        padding: 1.5rem;
+        display: grid;
+        gap: 1.25rem;
+      }
+
+      .platform-group h3 {
+        font-size: 1rem;
+        margin-bottom: 0.65rem;
+        color: var(--ink);
+      }
+
+      .pill-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.55rem;
+      }
+
+      .platform-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        padding: 0.45rem 0.9rem;
+        border-radius: 999px;
+        border: 1px solid var(--line);
+        background: var(--page);
+        font-size: 0.88rem;
+        font-weight: 700;
+      }
+
+      .platform-pill.live {
+        background: var(--mint);
+        border-color: rgba(34, 81, 61, 0.25);
+        color: var(--success);
+      }
+
+      /* CTA Banner */
+      .cta-banner {
+        margin-block: 2rem 3.5rem;
+        padding: 2rem 1.75rem;
+        border-radius: 24px;
+        background: var(--lavender);
+        border: 1px solid var(--line);
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1.5rem;
+      }
+
+      @media (min-width: 760px) {
+        .cta-banner {
+          padding: 2.75rem 3rem;
+        }
+      }
+
+      .cta-banner h2 {
+        font-size: clamp(1.65rem, 3vw, 2.2rem);
+        margin-bottom: 0.45rem;
+      }
+
+      .cta-banner p {
+        margin: 0;
+        max-width: 48ch;
+        color: var(--ink);
+        opacity: 0.88;
+      }
+
+      /* Footer */
+      .site-footer {
+        background: var(--paper);
+        border-top: 1px solid var(--line);
+        padding-block: 2.5rem;
+      }
+
+      .footer-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1.4fr) repeat(2, minmax(0, 0.8fr));
+        gap: 2rem;
+      }
+
+      .footer-brand p {
+        max-width: 38ch;
+        color: var(--muted);
+        font-size: 0.92rem;
+        margin: 0.75rem 0 0;
+      }
+
+      .footer-col h3 {
+        font-size: 0.9rem;
+        margin-bottom: 0.75rem;
+      }
+
+      .footer-col ul {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: grid;
+        gap: 0.45rem;
+      }
+
+      .footer-col a {
+        text-decoration: none;
+        font-size: 0.9rem;
+        font-weight: 600;
+        color: var(--muted);
+      }
+
+      .footer-col a:hover {
+        color: var(--ink);
+        text-decoration: underline;
+      }
+
+      .footer-bottom {
+        margin-top: 2rem;
+        padding-top: 1.25rem;
+        border-top: 1px solid var(--line);
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 0.75rem;
+        font-size: 0.85rem;
+        color: var(--muted);
+      }
+
+      @media (max-width: 900px) {
+        .hero,
+        .economy-grid,
+        .footer-grid {
+          grid-template-columns: minmax(0, 1fr);
+        }
+
+        .feature-block,
+        .feature-block.wide,
+        .feature-block.narrow {
+          grid-column: span 12;
+        }
+
+        .workflow-row {
+          grid-template-columns: minmax(0, 1fr);
+          gap: 0.75rem;
+        }
+      }
+
+      @media (max-width: 700px) {
+        .main-nav {
+          display: none;
+        }
+
+        .header-inner {
+          min-height: 62px;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        html {
+          scroll-behavior: auto;
+        }
+
+        .btn,
+        .main-nav a {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+
+    <header class="site-header">
+      <div class="container header-inner">
+        <a class="brand" href="#top">
+          <img src="./likeitout-logo.png" alt="Like It Out" width="114" height="38" style="height: 36px; width: auto; display: block;" />
+        </a>
+
+        <nav class="main-nav" aria-label="Primary">
+          <a href="#how-it-works">How it works</a>
+          <a href="#features">Features</a>
+          <a href="#coins">Coin Economy</a>
+          <a href="#platforms">Platforms</a>
+          <a href="#safety">Safety</a>
+        </nav>
+
+        <div class="header-actions">
+          <a class="btn btn-secondary" href="#early-access">Pilot status</a>
+          <a class="btn btn-primary" href="https://creator-exchange-ashy.vercel.app/sign-in">Sign in</a>
+        </div>
+      </div>
+    </header>
+
+    <main id="main-content" tabindex="-1">
+      <div class="container">
+        <section class="hero" id="top" aria-labelledby="hero-heading">
+          <div>
+            <h1 id="hero-heading">Real creators. Honest discovery.</h1>
+            <p class="hero-lead">
+              Like It Out is an India-first, mobile-first community where creators share public posts from
+              Instagram, Facebook, and YouTube, discover peers by niche and language, and use internal community
+              coins — completely free, with zero cash fees or bots.
+            </p>
+            <div class="hero-actions">
+              <a class="btn btn-primary" href="https://creator-exchange-ashy.vercel.app/sign-in">
+                Open Pilot App
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M5 12h14m-6-6 6 6-6 6" />
+                </svg>
+              </a>
+              <a class="btn btn-secondary" href="#features">Explore all features</a>
+            </div>
+            <div class="hero-trust">
+              <span>100% Free &amp; Open</span>
+              <span>No Social Passwords Needed</span>
+              <span>100 Welcome Coins</span>
+            </div>
+          </div>
+
+          <div class="hero-board" aria-label="Platform preview">
+            <div class="board-top">
+              <span class="board-title">Live Discovery Feed</span>
+              <span class="coin-pill">100 coins start</span>
+            </div>
+            <div class="preview-post">
+              <div class="preview-row">
+                <p class="preview-title">30-second lighting setup for Reels</p>
+                <span class="tag">Instagram</span>
+              </div>
+              <p class="preview-meta">Technology &middot; Hindi &middot; Public link</p>
+            </div>
+            <div class="preview-post">
+              <div class="preview-row">
+                <p class="preview-title">Street food guide: Old Delhi morning trail</p>
+                <span class="tag mint">YouTube</span>
+              </div>
+              <p class="preview-meta">Food &amp; Travel &middot; English &middot; Verified member</p>
+            </div>
+            <div class="preview-post">
+              <div class="preview-row">
+                <p class="preview-title">Weekly creator breakdown &amp; edit tips</p>
+                <span class="tag">Facebook</span>
+              </div>
+              <p class="preview-meta">Education &middot; Hinglish &middot; Active listing</p>
+            </div>
+          </div>
+        </section>
+
+        <section class="section" id="how-it-works" aria-labelledby="how-heading">
+          <div class="section-head">
+            <h2 id="how-heading">How Like It Out works</h2>
+            <p>One unified account lets you publish your own already-posted content and discover other creators across India.</p>
+          </div>
+
+          <div class="workflow-panel">
+            <div class="workflow-row">
+              <div class="workflow-label">
+                <span class="workflow-icon" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="8" r="3.5" />
+                    <path d="M5 21v-2a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v2" />
+                  </svg>
+                </span>
+                <span>Join &amp; set profile</span>
+              </div>
+              <div class="workflow-copy">
+                <h3>Verify email once and receive 100 welcome coins</h3>
+                <p>
+                  Sign in via magic link or invite. Choose your preferred content niche and language. Your profile stays
+                  private by default unless you opt in to show your creator name in discovery.
+                </p>
+              </div>
+            </div>
+
+            <div class="workflow-row">
+              <div class="workflow-label">
+                <span class="workflow-icon" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M10 14 14 10M8 16l-2 2a4 4 0 0 1-6-6l4-4a4 4 0 0 1 6 0M16 8l2-2a4 4 0 0 1 6 6l-4 4a4 4 0 0 1-6 0" transform="translate(1 0)" />
+                  </svg>
+                </span>
+                <span>List a public post</span>
+              </div>
+              <div class="workflow-copy">
+                <h3>Paste a canonical post URL — save as draft or publish</h3>
+                <p>
+                  Submit public links from Instagram, Facebook, or YouTube. Drafts are free to save. First publication
+                  uses 25 coins; pausing, resuming, or editing status later costs nothing extra.
+                </p>
+              </div>
+            </div>
+
+            <div class="workflow-row">
+              <div class="workflow-label">
+                <span class="workflow-icon" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="9" />
+                    <path d="m16 8-2.5 5.5L8 16l2.5-5.5L16 8Z" />
+                  </svg>
+                </span>
+                <span>Discover &amp; engage</span>
+              </div>
+              <div class="workflow-copy">
+                <h3>Filter by platform, niche, and language</h3>
+                <p>
+                  Browse active posts from other verified creators, open the original post directly on its native social
+                  app, and report broken or spam links to keep the community clean.
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="section" id="features" aria-labelledby="features-heading">
+          <div class="section-head">
+            <h2 id="features-heading">Built for real creators, not engagement bots</h2>
+            <p>Every workflow is designed around transparency, server-enforced rules, and mobile-first speed.</p>
+          </div>
+
+          <div class="features-grid">
+            <article class="feature-block wide">
+              <h3>Single Account for Creators &amp; Reviewers</h3>
+              <p>
+                No separate buyer or seller accounts. Manage your creator profile, publish or pause campaigns, explore
+                other creators’ work, and inspect your wallet ledger from one responsive workspace.
+              </p>
+            </article>
+
+            <article class="feature-block narrow">
+              <h3>Privacy-First by Default</h3>
+              <p>
+                Creator profiles stay private until you opt in. Contact email is never exposed to other members in
+                discovery.
+              </p>
+            </article>
+
+            <article class="feature-block">
+              <h3>Niche &amp; Regional Language Discovery</h3>
+              <p>
+                Filter active posts by platform, creator niche, and Indian or global languages so relevant audiences find
+                your work faster.
+              </p>
+            </article>
+
+            <article class="feature-block">
+              <h3>Full Listing Lifecycle Control</h3>
+              <p>
+                Save private drafts for free, publish when ready, pause or resume anytime without extra fees, or
+                permanently remove a listing.
+              </p>
+            </article>
+
+            <article class="feature-block">
+              <h3>Immutable Double-Entry Coin Ledger</h3>
+              <p>
+                Every welcome grant and publish fee is recorded inside database transactions with idempotency keys,
+                balance checks, and reconciliation views.
+              </p>
+            </article>
+
+            <article class="feature-block">
+              <h3>Community Reporting &amp; Staff Moderation</h3>
+              <p>
+                Members can flag broken or policy-violating links once; assigned moderators and admins resolve reports
+                with mandatory, audited decision reasons.
+              </p>
+            </article>
+          </div>
+        </section>
+
+        <section class="section" id="coins" aria-labelledby="coins-heading">
+          <div class="section-head">
+            <h2 id="coins-heading">Transparent Coin Economy</h2>
+            <p>Coins are purely internal community credits — no cash purchases, no subscriptions, and no payouts.</p>
+          </div>
+
+          <div class="economy-grid">
+            <div class="ledger-card">
+              <ul class="ledger-list">
+                <li>
+                  <div>
+                    <strong>New Member Welcome Grant</strong>
+                    <small>Issued automatically once per verified email account</small>
+                  </div>
+                  <span class="amount-badge credit">+100 coins</span>
+                </li>
+                <li>
+                  <div>
+                    <strong>Save Listing as Draft</strong>
+                    <small>Prepare links and tags before publishing</small>
+                  </div>
+                  <span class="amount-badge">0 coins</span>
+                </li>
+                <li>
+                  <div>
+                    <strong>First Listing Publication</strong>
+                    <small>Deducted once when moving from draft or creating active</small>
+                  </div>
+                  <span class="amount-badge debit">-25 coins</span>
+                </li>
+                <li>
+                  <div>
+                    <strong>Pause or Resume Listing</strong>
+                    <small>Control discovery visibility with no repeat charge</small>
+                  </div>
+                  <span class="amount-badge">0 coins</span>
+                </li>
+                <li>
+                  <div>
+                    <strong>Eligible Like or Share Reward (Phase 5)</strong>
+                    <small>Planned atomic transfer from post owner to participant under approved rules</small>
+                  </div>
+                  <span class="amount-badge credit">+2 / -2 coins</span>
+                </li>
+              </ul>
+            </div>
+
+            <aside class="rules-box" id="safety" aria-labelledby="safety-heading">
+              <h3 id="safety-heading">Security &amp; Compliance Commitments</h3>
+              <ul>
+                <li>Never requests social media passwords, cookies, or unauthorized tokens.</li>
+                <li>Never automates likes, comments, shares, or follows on any external platform.</li>
+                <li>Blocks self-rewards and duplicate payouts on the database level.</li>
+                <li>Enforces server-side authorization and PostgreSQL Row-Level Security (RLS).</li>
+                <li>Includes dedicated Privacy Policy and Data Deletion callback endpoints.</li>
+              </ul>
+            </aside>
+          </div>
+        </section>
+
+        <section class="section" id="platforms" aria-labelledby="platforms-heading">
+          <div class="section-head">
+            <h2 id="platforms-heading">Supported &amp; Planned Platforms</h2>
+            <p>Public-link discovery starts with three core platforms and expands based on policy and link stability.</p>
+          </div>
+
+          <div class="platforms-wrap">
+            <div class="platform-group">
+              <h3>Pilot Public-Link Platforms (Live)</h3>
+              <div class="pill-row">
+                <span class="platform-pill live">Instagram (Posts &amp; Reels)</span>
+                <span class="platform-pill live">Facebook (Public Posts &amp; Reels)</span>
+                <span class="platform-pill live">YouTube (Videos &amp; Shorts)</span>
+              </div>
+            </div>
+
+            <div class="platform-group">
+              <h3>Next &amp; India Expansion Candidates</h3>
+              <div class="pill-row">
+                <span class="platform-pill">Threads</span>
+                <span class="platform-pill">Snapchat Spotlight</span>
+                <span class="platform-pill">LinkedIn</span>
+                <span class="platform-pill">Moj</span>
+                <span class="platform-pill">ShareChat</span>
+                <span class="platform-pill">Pinterest</span>
+                <span class="platform-pill">Reddit</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="cta-banner" id="early-access" aria-labelledby="cta-heading">
+          <div>
+            <h2 id="cta-heading">Invite-only pilot is rolling out</h2>
+            <p>
+              Our core discovery workspace, coin ledger, and moderation tools are live in pilot testing. Custom domain
+              launch and verified engagement rewards roll out in upcoming phases.
+            </p>
+          </div>
+          <div class="hero-actions" style="margin-bottom: 0;">
+            <a class="btn btn-primary" href="https://creator-exchange-ashy.vercel.app/sign-in">Sign in to Pilot</a>
+            <a class="btn btn-secondary" href="https://creator-exchange-ashy.vercel.app/privacy">Read Privacy Policy</a>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container">
+        <div class="footer-grid">
+          <div class="footer-brand">
+            <a class="brand" href="#top">
+              <img src="./likeitout-logo.png" alt="Like It Out" width="96" height="32" style="height: 30px; width: auto; display: block;" />
+            </a>
+            <p>
+              An open, free, India-first community for discovering authentic creator posts across platforms and
+              languages.
+            </p>
+          </div>
+
+          <div class="footer-col">
+            <h3>Platform</h3>
+            <ul>
+              <li><a href="#how-it-works">How it works</a></li>
+              <li><a href="#features">Features</a></li>
+              <li><a href="#coins">Coin Economy</a></li>
+              <li><a href="#platforms">Supported Platforms</a></li>
+            </ul>
+          </div>
+
+          <div class="footer-col">
+            <h3>Legal &amp; Pilot</h3>
+            <ul>
+              <li><a href="https://creator-exchange-ashy.vercel.app/sign-in">Member Sign-In</a></li>
+              <li><a href="https://creator-exchange-ashy.vercel.app/privacy">Privacy Policy</a></li>
+              <li><a href="https://creator-exchange-ashy.vercel.app/data-deletion">Data Deletion</a></li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="footer-bottom">
+          <span>Like It Out &middot; Open Community Pilot</span>
+          <span>No cash charges &middot; No social passwords &middot; Built for mobile web</span>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>
