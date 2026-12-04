@@ -1,8 +1,20 @@
+<p align="left">
+  <img src="public/likeitout-logo.png" alt="Like It Out" width="210" />
+</p>
+
 # Like It Out
 
 Like It Out is a proposed India-first, mobile-first community for creators to list already-published posts and earn internal points for eligible engagement with other members’ posts. The project is open and free to use, with no cash charges or subscriptions. Each new user receives 100 coins. Each eligible like or share transfers 2 coins from the post owner to the participant.
 
 Phase One foundation · Started 3 December 2026
+
+## Preview
+
+![Like It Out Hero & Live Discovery Feed](docs/images/hero-preview.jpg)
+
+![How Like It Out Works](docs/images/workflow-preview.jpg)
+
+![Transparent Coin Economy & Security Commitments](docs/images/coin-economy-preview.jpg)
 
 | Area | Documents |
 | --- | --- |
