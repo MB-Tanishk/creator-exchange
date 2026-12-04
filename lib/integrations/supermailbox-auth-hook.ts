@@ -25,6 +25,7 @@ type HookConfig = {
   supermailboxBaseUrl: string;
   supermailboxKey: string;
   authTemplateKey: string;
+  magicLinkTemplateKey: string;
   inviteTemplateKey: string;
   supabaseUrl: string;
   appOrigin: string;
@@ -126,7 +127,8 @@ function readHookConfig(): HookConfig | null {
     return null;
   }
 
-  const authTemplateKey = process.env.SUPERMAILBOX_AUTH_TEMPLATE_KEY?.trim() || "creator_exchange_auth";
+  const authTemplateKey = process.env.SUPERMAILBOX_AUTH_TEMPLATE_KEY?.trim() || "LikeItOut";
+  const magicLinkTemplateKey = process.env.SUPERMAILBOX_MAGIC_LINK_TEMPLATE_KEY?.trim() || authTemplateKey;
   const inviteTemplateKey = process.env.SUPERMAILBOX_INVITE_TEMPLATE_KEY?.trim() || authTemplateKey;
   const appOrigin = getAppOrigin()?.origin ?? "";
 
@@ -136,6 +138,7 @@ function readHookConfig(): HookConfig | null {
     supermailboxBaseUrl: normalizedBaseUrl,
     supermailboxKey,
     authTemplateKey,
+    magicLinkTemplateKey,
     inviteTemplateKey,
     supabaseUrl: new URL(supabase.url).origin,
     appOrigin,
@@ -183,7 +186,10 @@ export function verifyStandardWebhookSignature(
 export function buildSupermailboxAuthRequest(
   event: HookPayload,
   webhookId: string,
-  config: Pick<HookConfig, "mode" | "authTemplateKey" | "inviteTemplateKey" | "supabaseUrl" | "appOrigin">,
+  config: Pick<
+    HookConfig,
+    "mode" | "authTemplateKey" | "magicLinkTemplateKey" | "inviteTemplateKey" | "supabaseUrl" | "appOrigin"
+  >,
 ) {
   const email = event.user?.email?.trim();
   const data = event.email_data;
@@ -208,8 +214,15 @@ export function buildSupermailboxAuthRequest(
   }
 
   const copy = copyByAction[actionType] ?? copyByAction.magiclink;
-  const templateKey = actionType === "invite" ? config.inviteTemplateKey : config.authTemplateKey;
+  const templateKey =
+    actionType === "invite"
+      ? config.inviteTemplateKey
+      : actionType === "magiclink"
+        ? config.magicLinkTemplateKey
+        : config.authTemplateKey;
   const otp = data?.token?.trim() ?? "";
+  const firstName = email.split("@")[0] || "Creator";
+  const currentYear = String(new Date().getUTCFullYear());
 
   if (config.mode === "manual") {
     return {
@@ -246,6 +259,13 @@ export function buildSupermailboxAuthRequest(
         buttonText: copy.buttonText,
         actionUrl,
         otp,
+        first_name: firstName,
+        action_url: actionUrl,
+        verification_url: actionUrl,
+        otp_code: otp,
+        company_name: "Creator Exchange",
+        company_address: "India",
+        current_year: currentYear,
       },
     },
   };
