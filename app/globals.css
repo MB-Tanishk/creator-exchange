@@ -1,0 +1,44 @@
+@import "tailwindcss";
+
+@theme {
+  --color-paper: #ffffff;
+  --color-page: #f5f7fb;
+  --color-sky: #dceeff;
+  --color-lavender: #e9dcff;
+  --color-mint: #dbf4e8;
+  --color-ink: #172235;
+  --color-muted: #4b5a6d;
+  --color-line: #d4dce7;
+  --color-field-line: #8996a8;
+  --color-accent: #4536b2;
+  --color-accent-hover: #35238e;
+  --color-error: #8b3140;
+  --color-error-wash: #fff0f1;
+  --color-success: #22513d;
+  --font-sans: "Manrope Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Barlow Condensed", "Manrope Variable", ui-sans-serif, sans-serif;
+}
+
+@layer base {
+  body {
+    @apply bg-page font-sans text-base leading-relaxed text-ink antialiased;
+  }
+
+  ::selection {
+    @apply bg-lavender text-ink;
+  }
+
+  :focus-visible {
+    @apply outline-3 outline-offset-2 outline-accent;
+  }
+
+  h1,
+  h2,
+  h3 {
+    @apply font-extrabold leading-tight tracking-tight wrap-anywhere;
+  }
+
+  p {
+    @apply wrap-anywhere;
+  }
+}

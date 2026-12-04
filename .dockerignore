@@ -1,0 +1,14 @@
+.git
+.dockerignore
+.github
+.agents
+.aws
+.codex
+.env*
+deploy/oci.env
+.next
+node_modules
+*.tsbuildinfo
+docs
+supabase
+.local-supabase

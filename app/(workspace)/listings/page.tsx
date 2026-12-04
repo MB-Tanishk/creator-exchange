@@ -1,0 +1,192 @@
+import { redirect } from "next/navigation";
+import { ChoiceField, StatusMessage } from "@/app/fields";
+import { SubmitButton } from "@/app/submit-button";
+import { ui } from "@/app/ui";
+import { Icon } from "@/app/ui-icon";
+import { languages, niches, parsePostLink, platforms, readChoice } from "@/lib/campaigns/listings";
+import { listingPublishFee } from "@/lib/credits/listing-fee";
+import { readBalance } from "@/lib/credits/wallet";
+import { requireMember } from "@/lib/identity/require-member";
+
+export const dynamic = "force-dynamic";
+export const metadata = { title: "Listings" };
+
+const stateBadge: Record<string, string> = {
+  active: `${ui.pill} bg-mint text-success`,
+  draft: `${ui.pill} bg-lavender text-ink`,
+  paused: `${ui.pill} border border-line bg-page text-muted`,
+};
+
+async function publish(form: FormData) {
+  "use server";
+  const { client } = await requireMember();
+  const link = parsePostLink(String(form.get("url") ?? "").trim());
+  const title = String(form.get("title") ?? "").trim();
+  const niche = readChoice(niches, form.get("niche"));
+  const language = readChoice(languages, form.get("language"));
+  if (!link || !title || title.length > 120 || !niche || !language) redirect("/listings?status=invalid");
+
+  const state = form.get("publish") === "draft" ? "draft" : "active";
+  const { error } = await client.from("campaigns").insert({ ...link, title, niche, language, state });
+  if (error?.code === "23505") redirect("/listings?status=duplicate");
+  if (error?.code === "PT409") redirect("/listings?status=insufficient");
+  redirect(error ? "/listings?status=failed" : `/listings?status=${state === "draft" ? "draft" : "published"}`);
+}
+
+async function setState(form: FormData) {
+  "use server";
+  const { client, memberId } = await requireMember();
+  const id = String(form.get("id") ?? "");
+  const state = form.get("state");
+  if (state !== "active" && state !== "paused" && state !== "removed") redirect("/listings?status=failed");
+  const { data, error } = await client
+    .from("campaigns")
+    .update({ state })
+    .eq("id", id)
+    .eq("owner_id", memberId)
+    .neq("state", "removed")
+    .select("id")
+    .maybeSingle();
+  if (error?.code === "PT409") redirect("/listings?status=insufficient");
+  redirect(data && !error ? "/listings?status=updated" : "/listings?status=failed");
+}
+
+export default async function ListingsPage({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
+  const { client, memberId } = await requireMember();
+  const { status } = await searchParams;
+  const [{ data, error }, balance] = await Promise.all([
+    client
+      .from("campaigns")
+      .select("id, title, platform, niche, language, canonical_url, state")
+      .eq("owner_id", memberId)
+      .neq("state", "removed")
+      .order("created_at", { ascending: false }),
+    readBalance(client, memberId),
+  ]);
+
+  return (
+    <section>
+      <div className={ui.pageHeading}>
+        <div>
+          <h1 className={ui.pageTitle}>My listings</h1>
+          <p className={ui.pageSubtitle}>Submit a public post link or manage your drafts and active listings.</p>
+        </div>
+      </div>
+
+      <StatusMessage
+        status={status}
+        messages={{
+          invalid: "Enter a supported public post URL and check the other fields.",
+          duplicate: "You've already submitted this post.",
+          failed: "Could not save the change. Try again.",
+          insufficient: `You need ${listingPublishFee} coins to publish. You can keep the post as a draft.`,
+          draft: "Draft saved. You can publish it from your listings.",
+          published: `Post published to discovery. ${listingPublishFee} coins charged.`,
+          updated: "Listing updated.",
+        }}
+      />
+
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,0.92fr)_minmax(0,1.08fr)]">
+        <div className={`${ui.card} scroll-mt-20 lg:sticky lg:top-20`} id="new-listing">
+          <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+            <h2 className={ui.sectionTitle}>Add a post</h2>
+            {balance.data && <span className={`${ui.pill} tabular-nums`}>{balance.data.available} coins</span>}
+          </div>
+          <p className="mb-4 text-[0.9rem] text-muted">
+            First publish costs {listingPublishFee} coins. Drafts and pausing/resuming are free.
+          </p>
+          <form className="grid gap-3.5" action={publish}>
+            <label className={ui.fieldLabel}>
+              Post title
+              <input className={ui.input} name="title" required maxLength={120} placeholder="e.g. Behind the scenes reel" />
+            </label>
+            <label className={ui.fieldLabel}>
+              Public post URL
+              <input
+                className={ui.input}
+                name="url"
+                type="url"
+                required
+                maxLength={2048}
+                placeholder="https://"
+                aria-describedby="listing-url-help"
+              />
+            </label>
+            <p id="listing-url-help" className="-mt-1.5 mb-0 text-[0.83rem] text-muted">
+              Supports Instagram posts/Reels, Facebook posts/Reels, and YouTube videos/Shorts.
+            </p>
+            <ChoiceField name="niche" label="Niche" choices={niches} />
+            <ChoiceField name="language" label="Language" choices={languages} />
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <SubmitButton name="publish" value="active" busy="Publishing…">
+                Publish for {listingPublishFee} coins
+              </SubmitButton>
+              <SubmitButton variant="secondary" name="publish" value="draft">
+                Save draft
+              </SubmitButton>
+            </div>
+          </form>
+        </div>
+
+        <div>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h2 className={ui.sectionTitle}>Your posts</h2>
+            {!error && data && <span className="text-[0.88rem] font-semibold text-muted">{data.length} total</span>}
+          </div>
+
+          {error ? (
+            <p className="mb-4 rounded-xl bg-error-wash px-4 py-3 text-[0.92rem] font-semibold text-error" role="alert">
+              Could not load your listings. Refresh to try again.
+            </p>
+          ) : data.length === 0 ? (
+            <div className={ui.card}>
+              <p className="m-0 text-muted">Your drafts and published posts will appear here.</p>
+            </div>
+          ) : (
+            <ul className="m-0 grid list-none gap-3.5 p-0">
+              {data.map((post) => (
+                <li key={post.id} className={ui.listCard}>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="m-0 text-[1.06rem]">{post.title}</h3>
+                    <span className={stateBadge[post.state] ?? ui.pill}>{post.state}</span>
+                  </div>
+                  <p className="mt-1.5 mb-3.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.85rem] text-muted">
+                    <span>{platforms[readChoice(platforms, post.platform) ?? "youtube"]}</span>
+                    <span aria-hidden="true" className="text-field-line">·</span>
+                    <span>{niches[readChoice(niches, post.niche) ?? "other"]}</span>
+                    <span aria-hidden="true" className="text-field-line">·</span>
+                    <span>{languages[readChoice(languages, post.language) ?? "other"]}</span>
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <form action={setState}>
+                      <input type="hidden" name="id" value={post.id} />
+                      <SubmitButton variant="secondary" name="state" value={post.state === "active" ? "paused" : "active"}>
+                        {post.state === "active" ? "Pause" : post.state === "draft" ? `Publish (${listingPublishFee} coins)` : "Resume"}
+                      </SubmitButton>
+                    </form>
+                    <a className={ui.btnQuiet} href={post.canonical_url} target="_blank" rel="noopener noreferrer">
+                      Open <span className="sr-only">{post.title}</span>
+                      <Icon name="external" size={15} />
+                    </a>
+                    <details className="group ml-auto open:mt-1 open:basis-full open:rounded-xl open:border open:border-error/25 open:bg-error-wash open:p-3">
+                      <summary className="inline-flex min-h-[40px] cursor-pointer list-none items-center rounded-full px-3 text-[0.86rem] font-bold text-error hover:bg-error-wash [&::-webkit-details-marker]:hidden">
+                        Remove
+                      </summary>
+                      <form className="mt-2 grid gap-2.5" action={setState}>
+                        <input type="hidden" name="id" value={post.id} />
+                        <p className="m-0 text-[0.84rem] text-muted">Removing this listing is permanent and cannot be undone.</p>
+                        <SubmitButton variant="danger" name="state" value="removed" busy="Removing…">
+                          Confirm removal
+                        </SubmitButton>
+                      </form>
+                    </details>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
