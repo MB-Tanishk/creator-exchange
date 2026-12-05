@@ -36,6 +36,10 @@ type HookConfig = {
 };
 
 const MAX_WEBHOOK_AGE_SECONDS = 300;
+// Supabase gives HTTP hooks five seconds, including the time spent reaching this route.
+const PROVIDER_TIMEOUT_MS = 4600;
+const QUICK_RETRY_WINDOW_MS = 1000;
+const RETRYABLE_PROVIDER_STATUSES = new Set([502, 503, 504]);
 
 const copyByAction: Record<string, { heading: string; message: string; buttonText: string }> = {
   invite: {
@@ -72,6 +76,10 @@ function decodeWebhookSecret(rawSecret: string): Buffer | null {
   if (!encoded) return null;
   const decoded = Buffer.from(encoded, "base64");
   return decoded.length > 0 ? decoded : null;
+}
+
+function trimmedString(value: unknown): string {
+  return typeof value === "string" ? value.trim() : "";
 }
 
 function escapeHtml(value: string): string {
@@ -126,11 +134,15 @@ function readHookConfig(): HookConfig | null {
   const hookSecret = decodeWebhookSecret(rawSecret);
   if (!hookSecret) return null;
 
-  let normalizedBaseUrl: string;
+  let supermailboxBaseUrl: string;
+  let supabaseUrl: string;
   try {
     const parsed = new URL(rawBaseUrl.trim());
     if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return null;
-    normalizedBaseUrl = parsed.origin;
+    supermailboxBaseUrl = parsed.origin;
+    const auth = new URL(supabase.url);
+    if (auth.protocol !== "https:" && auth.protocol !== "http:") return null;
+    supabaseUrl = auth.origin;
   } catch {
     return null;
   }
@@ -145,12 +157,12 @@ function readHookConfig(): HookConfig | null {
   return {
     mode,
     hookSecret,
-    supermailboxBaseUrl: normalizedBaseUrl,
+    supermailboxBaseUrl,
     supermailboxKey,
     authTemplateKey,
     magicLinkTemplateKey,
     inviteTemplateKey,
-    supabaseUrl: new URL(supabase.url).origin,
+    supabaseUrl,
     appOrigin,
   };
 }
@@ -201,39 +213,41 @@ export function buildSupermailboxAuthRequest(
     "mode" | "authTemplateKey" | "magicLinkTemplateKey" | "inviteTemplateKey" | "supabaseUrl" | "appOrigin"
   >,
 ) {
-  const email = event.user?.email?.trim();
+  const email = trimmedString(event.user?.email);
   const data = event.email_data;
-  const tokenHash = data?.token_hash?.trim();
-  const actionType = data?.email_action_type?.trim() || "magiclink";
+  const tokenHash = trimmedString(data?.token_hash);
+  const actionType = trimmedString(data?.email_action_type);
   if (!email || !tokenHash) return null;
+  if (!Object.hasOwn(copyByAction, actionType)) return null;
 
-  const siteOrigin = config.appOrigin || data?.site_url?.trim() || "";
+  const siteOrigin = config.appOrigin || trimmedString(data?.site_url);
   let actionUrl: string;
   if (actionType === "invite") {
     if (!siteOrigin) return null;
-    const inviteUrl = new URL("/auth/invite", siteOrigin);
+    const inviteUrl = URL.parse("/auth/invite", siteOrigin);
+    if (!inviteUrl || (inviteUrl.protocol !== "http:" && inviteUrl.protocol !== "https:")) return null;
     inviteUrl.hash = `token_hash=${encodeURIComponent(tokenHash)}`;
     actionUrl = inviteUrl.href;
   } else {
     const verifyUrl = new URL("/auth/v1/verify", config.supabaseUrl);
     verifyUrl.searchParams.set("token", tokenHash);
     verifyUrl.searchParams.set("type", actionType);
-    const redirectTo = data?.redirect_to?.trim() || (siteOrigin ? `${siteOrigin}/auth/callback` : "");
+    const redirectTo = trimmedString(data?.redirect_to) || (siteOrigin ? `${siteOrigin}/auth/callback` : "");
     if (redirectTo) verifyUrl.searchParams.set("redirect_to", redirectTo);
     actionUrl = verifyUrl.href;
   }
 
-  const copy = copyByAction[actionType] ?? copyByAction.magiclink;
+  const copy = copyByAction[actionType];
   const templateKey =
     actionType === "invite"
       ? config.inviteTemplateKey
       : actionType === "magiclink"
         ? config.magicLinkTemplateKey
         : config.authTemplateKey;
-  const otp = data?.token?.trim() ?? "";
+  const otp = trimmedString(data?.token);
   const rawName =
-    event.user?.user_metadata?.display_name?.trim() ||
-    event.user?.user_metadata?.full_name?.trim() ||
+    trimmedString(event.user?.user_metadata?.display_name) ||
+    trimmedString(event.user?.user_metadata?.full_name) ||
     email.split("@")[0] ||
     "Creator";
   const firstWord = rawName.split(/\s+/)[0] || "Creator";
@@ -296,6 +310,7 @@ export function buildSupermailboxAuthRequest(
 }
 
 export async function dispatchSupabaseSendEmailHook(request: Request) {
+  const startedAt = performance.now();
   if (process.env.MAIL_ON?.trim().toLowerCase() === "false") {
     return { ok: false as const, status: 503, error: "mail_disabled" };
   }
@@ -312,7 +327,11 @@ export async function dispatchSupabaseSendEmailHook(request: Request) {
 
   let parsed: HookPayload;
   try {
-    parsed = JSON.parse(rawBody) as HookPayload;
+    const payload: unknown = JSON.parse(rawBody);
+    if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+      return { ok: false as const, status: 400, error: "invalid_payload" };
+    }
+    parsed = payload as HookPayload;
   } catch {
     return { ok: false as const, status: 400, error: "invalid_payload" };
   }
@@ -323,22 +342,38 @@ export async function dispatchSupabaseSendEmailHook(request: Request) {
     return { ok: false as const, status: 400, error: "incomplete_email_event" };
   }
 
-  try {
-    const response = await fetch(`${config.supermailboxBaseUrl}${dispatch.path}`, {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        [dispatch.headerName]: config.supermailboxKey,
-      },
-      body: JSON.stringify(dispatch.body),
-      signal: AbortSignal.timeout(8000),
-    });
+  const remainingMs = Math.max(0, PROVIDER_TIMEOUT_MS - Math.ceil(performance.now() - startedAt));
+  const deadline = AbortSignal.timeout(remainingMs);
+  const options = {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      [dispatch.headerName]: config.supermailboxKey,
+    },
+    body: JSON.stringify(dispatch.body),
+    redirect: "error",
+    signal: AbortSignal.any([request.signal, deadline]),
+  } satisfies RequestInit;
+  const endpoint = `${config.supermailboxBaseUrl}${dispatch.path}`;
 
+  try {
+    let response = await fetch(endpoint, options);
+    if (
+      config.mode === "transactional" &&
+      RETRYABLE_PROVIDER_STATUSES.has(response.status) &&
+      performance.now() - startedAt < QUICK_RETRY_WINDOW_MS
+    ) {
+      void response.body?.cancel().catch(() => {});
+      // Both attempts use the same idempotency key and share the original deadline.
+      response = await fetch(endpoint, options);
+    }
+
+    void response.body?.cancel().catch(() => {});
     if (!response.ok) {
-      return { ok: false as const, status: 502, error: "supermailbox_rejected" };
+      return { ok: false as const, status: 502, error: "supermailbox_rejected", providerStatus: response.status };
     }
     return { ok: true as const };
   } catch {
-    return { ok: false as const, status: 502, error: "supermailbox_unreachable" };
+    return { ok: false as const, status: 502, error: deadline.aborted ? "supermailbox_timeout" : "supermailbox_unreachable" };
   }
 }

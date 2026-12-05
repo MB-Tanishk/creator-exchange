@@ -40,6 +40,18 @@ function mapSupabaseAuthError(error: AuthError) {
   return "failed";
 }
 
+function mapEmailAuthError(error: AuthError) {
+  const status = mapSupabaseAuthError(error);
+  if (
+    status === "unavailable" ||
+    error.code === "hook_timeout" ||
+    error.code === "hook_timeout_after_retry"
+  ) {
+    return "email-unavailable";
+  }
+  return status;
+}
+
 export async function signIn(form: FormData) {
   const originPath = String(form.get("origin_path") ?? "/sign-in");
   const modeRaw = String(form.get("mode") ?? "signin").trim();
@@ -68,7 +80,7 @@ export async function signIn(form: FormData) {
       for (const write of cookieWrites) write();
       redirect(buildAuthRedirect(originPath, mode, "reset-sent"));
     }
-    const mapped = mapSupabaseAuthError(error);
+    const mapped = mapEmailAuthError(error);
     // Avoid leaking whether an email exists on unknown/not-found errors
     if (mapped === "failed") {
       redirect(buildAuthRedirect(originPath, mode, "reset-sent"));
@@ -87,7 +99,9 @@ export async function signIn(form: FormData) {
       for (const write of cookieWrites) write();
       redirect(buildAuthRedirect(originPath, "signin", "verify-resent"));
     }
-    redirect(buildAuthRedirect(originPath, "signin", mapSupabaseAuthError(error)));
+    const status = mapEmailAuthError(error);
+    const resendStatus = status === "throttled" ? "verify-throttled" : "verify-resend-failed";
+    redirect(buildAuthRedirect(originPath, "signin", resendStatus));
   }
 
   // 3. Sign Up (Email + Password + Onboarding Details)
@@ -126,7 +140,8 @@ export async function signIn(form: FormData) {
     });
 
     if (error) {
-      redirect(buildAuthRedirect(originPath, mode, mapSupabaseAuthError(error)));
+      const status = error.code === "signup_disabled" ? "invite-only" : mapEmailAuthError(error);
+      redirect(buildAuthRedirect(originPath, mode, status));
     }
 
     // Supabase returns a user with empty identities when email is already registered (if enumeration protection is on)
@@ -167,6 +182,7 @@ export async function signIn(form: FormData) {
   }
 
   // Magic-link sign in (also keeps direct { email } form submissions compatible)
+  const magicLinkMethod = authMethod === "magiclink" ? { method: "magiclink" } : undefined;
   const { error } = await client.auth.signInWithOtp({
     email,
     options: {
@@ -177,12 +193,12 @@ export async function signIn(form: FormData) {
 
   if (!error) {
     for (const write of cookieWrites) write();
-    redirect(buildAuthRedirect(originPath, "signin", "sent", authMethod === "magiclink" ? { method: "magiclink" } : undefined));
+    redirect(buildAuthRedirect(originPath, "signin", "sent", magicLinkMethod));
   }
   if (inviteOnly && ["otp_disabled", "signup_disabled", "user_not_found"].includes(error.code ?? "")) {
-    redirect(buildAuthRedirect(originPath, "signin", "sent"));
+    redirect(buildAuthRedirect(originPath, "signin", "sent", magicLinkMethod));
   }
-  redirect(buildAuthRedirect(originPath, "signin", mapSupabaseAuthError(error)));
+  redirect(buildAuthRedirect(originPath, "signin", mapEmailAuthError(error), magicLinkMethod));
 }
 
 export async function updatePassword(form: FormData) {

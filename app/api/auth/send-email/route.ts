@@ -4,7 +4,10 @@ import { dispatchSupabaseSendEmailHook } from "@/lib/integrations/supermailbox-a
 export async function POST(request: Request) {
   const result = await dispatchSupabaseSendEmailHook(request);
   if (!result.ok) {
-    return jsonResponse({ error: result.error }, result.status);
+    if (result.status >= 500) {
+      console.warn("Auth email hook failed", { reason: result.error, providerStatus: result.providerStatus });
+    }
+    return jsonResponse({ error: { http_code: result.status, message: result.error } }, result.status);
   }
   return jsonResponse({});
 }

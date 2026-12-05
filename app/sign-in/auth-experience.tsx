@@ -34,7 +34,15 @@ const statusConfig: Record<string, { tone: "error" | "success" | "info"; text: s
   },
   "verify-resent": {
     tone: "success",
-    text: "Verification email resent. Check your inbox and open the link in this browser.",
+    text: "If this email still needs verification, a fresh link will arrive. Open it in this browser.",
+  },
+  "verify-resend-failed": {
+    tone: "error",
+    text: "We couldn't resend your verification email. Wait a moment and try again below.",
+  },
+  "verify-throttled": {
+    tone: "info",
+    text: "A verification link was requested recently. Check your inbox or wait before requesting another link.",
   },
   "reset-sent": {
     tone: "success",
@@ -72,6 +80,10 @@ const statusConfig: Record<string, { tone: "error" | "success" | "info"; text: s
     tone: "info",
     text: "Too many requests in a short time. Check your inbox for the latest email or wait a few seconds before trying again.",
   },
+  "email-unavailable": {
+    tone: "error",
+    text: "Email delivery is temporarily unavailable. Please try again in a moment.",
+  },
   failed: {
     tone: "error",
     text: "Something went wrong while completing your request. Wait a moment and try again.",
@@ -98,12 +110,23 @@ const statusConfig: Record<string, { tone: "error" | "success" | "info"; text: s
   },
 };
 
+const verificationStatuses = new Set(["unverified", "verify-sent", "verify-resent", "verify-resend-failed", "verify-throttled"]);
+
 function SubmitAuthButton({ label, pendingLabel }: { label: string; pendingLabel: string }) {
   const { pending } = useFormStatus();
   return (
     <button className={`${ui.btnPrimary} w-full justify-center py-3 text-[0.94rem]`} type="submit" disabled={pending}>
       {pending ? pendingLabel : label}
       {!pending && <Icon name="arrow" size={18} />}
+    </button>
+  );
+}
+
+function ResendVerificationButton() {
+  const { pending } = useFormStatus();
+  return (
+    <button type="submit" className={`${ui.btnSecondary} min-h-[36px] px-3 py-1.5 text-xs`} disabled={pending}>
+      {pending ? "Sending…" : "Resend verification"}
     </button>
   );
 }
@@ -294,7 +317,7 @@ export function AuthExperience({
                 <span>{statusText}</span>
               </p>
 
-              {(resolvedStatus === "unverified" || resolvedStatus === "verify-sent") && (
+              {resolvedStatus && verificationStatuses.has(resolvedStatus) && (
                 <form action={signIn} className="mt-3 flex flex-wrap items-center gap-2 pl-7">
                   <input type="hidden" name="mode" value="resend" />
                   <input type="hidden" name="origin_path" value={originPath} />
@@ -302,14 +325,14 @@ export function AuthExperience({
                     className="min-h-[36px] min-w-[12rem] flex-1 rounded-lg border border-field-line bg-paper px-3 py-1.5 text-xs font-medium text-ink"
                     name="email"
                     type="email"
+                    aria-label="Email address for verification"
+                    autoComplete="email"
                     placeholder="Re-enter your email to resend"
                     defaultValue={email}
                     required
                     maxLength={254}
                   />
-                  <button type="submit" className={`${ui.btnSecondary} min-h-[36px] px-3 py-1.5 text-xs`}>
-                    Resend verification
-                  </button>
+                  <ResendVerificationButton />
                 </form>
               )}
 

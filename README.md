@@ -38,7 +38,7 @@ Use Node.js 22 or newer and a running Docker daemon. The local startup command r
 
 Run `npm run typecheck`, `npm run build` and `npm run db:test` to check the foundation. Run `npm run db:types` to print generated types from the running database.
 
-For a hosted environment set `APP_ORIGIN` to the deployed HTTPS origin and add its `/auth/callback` URL to the Supabase Auth redirect allowlist. Configure an SMTP provider before inviting external users.
+For a hosted environment set `APP_ORIGIN` to the deployed HTTPS origin and add its `/auth/callback` URL to the Supabase Auth redirect allowlist. Configure [SupermailBox or custom SMTP](docs/20-pilot-readiness.md#transactional-email) before inviting external users.
 
 With the local stack running, apply new migrations with `npx supabase db push --local`. The dashboard links to the creator profile, listing manager and discovery feed.
 

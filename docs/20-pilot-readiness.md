@@ -3,14 +3,14 @@
 ## Local verification
 
 - Start local Supabase with `npm run db:start`, then start the Next.js app. Request a magic link and open it in the same browser from your configured email inbox. Check profile, draft publication, discovery filters, listing reports and the wallet welcome grant.
-- Run `npm run db:test`, `npm run typecheck` and the production container build. Check public, member and staff sessions. Test both an assigned and an unassigned moderator.
+- Run `npm run db:test`, `npm run typecheck` and the production container build. Run `npm run test:auth` to exercise password signup through the signed Send Email Hook, verification resend, magic links and session recovery using a local SupermailBox test server. Check public, member and staff sessions. Test both an assigned and an unassigned moderator.
 - Rehearse a local database restore into an isolated database and compare counts for accounts, listings and ledger entries. Run wallet reconciliation on the restored data. Keep actual hosted exports private and configure retention only after approval.
 
 ## Hosted pilot release gates
 
 | Area | Release evidence |
 | --- | --- |
-| Hosting and email | Provision OCI or an owner-approved host, publish HTTPS, add the exact Supabase callback, verify the approved SMTP sender and finish a test login |
+| Hosting and email | Provision OCI or an owner-approved host, publish HTTPS, add the exact Supabase callback, verify the approved mail sender and finish a test login |
 | Invite-only cohort | Set app invite-only mode and disable public signup in hosted Supabase. Install the invite template and test an invitation with an authorized recipient before enrolling the cohort |
 | Privacy | Owner approves age eligibility, privacy and retention rules and the support contact before collecting beta data |
 | Operations | Verify backups and a restore against the production-compatible stack, assign moderation and incident owners and review the reporting queue |
@@ -28,4 +28,12 @@ A local full database export was restored into a disposable PostgreSQL database 
 - Use the Supabase Auth dashboard to send invites to approved recipients. The invite opens `/auth/invite`. The recipient confirms it by clicking **Accept invitation**. The one-time token stays in the link fragment until the browser submits the form. Opening the page alone leaves the token unused.
 - Before inviting the cohort, test unknown-email rejection at the Auth API, accepted invitation, existing-user magic link, replay rejection and one-time welcome issuance. Keep local development open for sign-up tests by leaving `APP_INVITE_ONLY=false` in the local app environment.
 
-The local invite-only smoke test verified that the Auth API rejected public signup while the Email provider remained enabled. A synthetic invite opened in Chromium, accepted once and issued a single 100-coin grant. Reusing it failed, the invited member signed back in via magic link, and an uninvited address received no mail. On 4 December 2026, hosted Auth was configured with public signup disabled and Email enabled. The migration history matches the local pilot schema. The hosted invitation template, public origin and real cohort enrollment remain pending.
+The local invite-only smoke test verified that the Auth API rejected public signup while the Email provider remained enabled. A synthetic invite opened in Chromium, accepted once and issued a single 100-coin grant. Reusing it failed, the invited member signed back in via magic link, and an uninvited address received no mail. On 4 December 2026, hosted Auth was configured with public signup disabled and Email enabled. The migration history matches the local pilot schema.
+
+## Transactional email
+
+- When using SupermailBox, set the Supabase Send Email Hook to `/api/auth/send-email` on the app's HTTPS origin. Configure the same signing secret in Supabase and the app. Keep the Email provider enabled. [Supabase Send Email Hook](https://supabase.com/docs/guides/auth/auth-hooks/send-email-hook)
+- Supabase allows five seconds for the entire HTTP hook. The app gives SupermailBox up to 4.6 seconds, including at most one quick retry with the same idempotency key in transactional mode. Provider rejection and timeout surface as email delivery errors in the app. Logs record the failure category and provider HTTP status, when available.
+- Verify production by sending an invitation to an approved test recipient, confirming the provider's delivery status, and opening the link from the inbox. Also request a password reset and verify that the email opens the password reset page.
+
+On 5 December 2026, the hosted Send Email Hook was enabled and the HTTPS app accepted an empty signed probe. Live inbox delivery and cohort enrollment remain pending.

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { createServer } from "node:net";
+import { execFileSync, spawnSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -9,63 +9,28 @@ import { setTimeout as delay } from "node:timers/promises";
 const dir = mkdtempSync(join(tmpdir(), "like-it-out-auth-test-"));
 const project = `like-it-out-auth-${process.pid}`;
 const app = `${project}-app`;
+const provider = `${project}-provider`;
+const hookRelay = `${project}-hook-relay`;
+const dockerNetwork = `supabase_network_${project}`;
+const kongHost = `supabase_kong_${project}`;
+const internalAuthUrl = `http://${kongHost}:8000`;
 const image = "like-it-out:auth-test";
 const origin = "http://localhost:55400";
 const authUrl = "http://127.0.0.1:55421";
-const smtpPort = 55425;
+const providerPort = 55425;
+const hookSecret = "v1,whsec_" + randomBytes(32).toString("base64");
+const providerKey = "auth-regression-test-key";
 const authContainer = `supabase_auth_${project}`;
 let localStackStarted = false;
-const capturedEmails = [];
+const providerUrl = `http://127.0.0.1:${providerPort}`;
+const providerHeaders = { "x-api-key": providerKey };
 
-function startSmtpCapture() {
-  const server = createServer((socket) => {
-    let buffer = "";
-    let inData = false;
-    let rawMessage = "";
-    socket.write("220 localhost ESMTP\r\n");
-    socket.on("data", (chunk) => {
-      buffer += chunk.toString("utf8");
-      while (true) {
-        if (inData) {
-          const endIdx = buffer.indexOf("\r\n.\r\n");
-          if (endIdx === -1) break;
-          rawMessage += buffer.slice(0, endIdx);
-          buffer = buffer.slice(endIdx + 5);
-          inData = false;
-          capturedEmails.push(rawMessage);
-          rawMessage = "";
-          socket.write("250 2.0.0 Ok\r\n");
-          continue;
-        }
-        const lineIdx = buffer.indexOf("\r\n");
-        if (lineIdx === -1) break;
-        const line = buffer.slice(0, lineIdx);
-        buffer = buffer.slice(lineIdx + 2);
-        const upper = line.toUpperCase();
-        if (upper.startsWith("EHLO")) socket.write("250-localhost\r\n250 AUTH PLAIN\r\n");
-        else if (upper.startsWith("HELO")) socket.write("250 localhost\r\n");
-        else if (upper.startsWith("AUTH")) socket.write("235 2.7.0 Authentication successful\r\n");
-        else if (upper.startsWith("MAIL FROM") || upper.startsWith("RCPT TO")) socket.write("250 2.1.0 Ok\r\n");
-        else if (upper === "DATA") {
-          inData = true;
-          socket.write("354 End data with <CR><LF>.<CR><LF>\r\n");
-        } else if (upper === "QUIT") {
-          socket.write("221 2.0.0 Bye\r\n");
-          socket.end();
-        } else {
-          socket.write("250 Ok\r\n");
-        }
-      }
-    });
-  });
-  return new Promise((resolve) => server.listen(smtpPort, "0.0.0.0", () => resolve(server)));
-}
-
-function run(program, args, quiet = false) {
+function run(program, args, quiet = false, env = process.env) {
   try {
     return execFileSync(program, args, {
       encoding: "utf8",
       stdio: quiet ? ["ignore", "pipe", "pipe"] : "inherit",
+      env,
     });
   } catch (error) {
     // CLI status output and app environment may contain credentials.
@@ -74,7 +39,10 @@ function run(program, args, quiet = false) {
 }
 
 function cli(...args) {
-  return run("supabase", ["--workdir", dir, ...args], true);
+  return run("supabase", ["--workdir", dir, ...args], true, {
+    ...process.env,
+    SUPABASE_SEND_EMAIL_HOOK_SECRET: hookSecret,
+  });
 }
 
 async function ready(url, headers) {
@@ -133,14 +101,33 @@ async function submit(path, action, jar, values = {}) {
   return request(path, jar, { method: "POST", body: form });
 }
 
-async function followMagicLink(email, jar) {
-  const raw = capturedEmails.findLast((msg) => msg.toLowerCase().includes(email.toLowerCase()));
-  assert.ok(raw, "Test SMTP listener received the test message");
-  const decoded = raw.replace(/=\r?\n/g, "").replace(/=([0-9A-Fa-f]{2})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
-  const href = decoded.match(/href="([^"]+\/auth\/v1\/verify[^"]+)"/)?.[1]?.replaceAll("&amp;", "&");
-  assert.ok(href, "Email contains a magic link");
-  const link = new URL(href);
-  assert.equal(link.origin, authUrl);
+async function providerState() {
+  const response = await fetch(providerUrl + "/test/state", { headers: providerHeaders, signal: AbortSignal.timeout(3000) });
+  assert.equal(response.status, 200);
+  return response.json();
+}
+
+async function setResendRejection(enabled) {
+  const response = await fetch(providerUrl + `/test/reject-resend?enabled=${enabled}`, {
+    method: "POST",
+    headers: providerHeaders,
+    signal: AbortSignal.timeout(3000),
+  });
+  assert.equal(response.status, 204);
+}
+
+async function capturedLink(email, type) {
+  const { accepted } = await providerState();
+  const mail = accepted.findLast(msg => msg.to === email);
+  assert.ok(mail, "The provider accepted an email for the test account");
+  const link = new URL(mail.variables.ConfirmationURL);
+  assert.equal(link.origin, internalAuthUrl);
+  assert.equal(link.pathname, "/auth/v1/verify");
+  assert.equal(link.searchParams.get("type"), type);
+  return new URL(link.pathname + link.search, authUrl);
+}
+
+async function followLink(link, jar) {
   const confirm = await fetch(link, { redirect: "manual" });
   const callback = redirectTarget(confirm);
   assert.equal(callback.origin, origin);
@@ -148,8 +135,38 @@ async function followMagicLink(email, jar) {
   return request(callback, jar);
 }
 
+async function followMagicLink(email, jar) {
+  return followLink(await capturedLink(email, "magiclink"), jar);
+}
+
 function startApp() {
-  run("docker", ["run", "-d", "--name", app, "--network", "host", "--env-file", join(dir, "app.env"), image], true);
+  run("docker", ["run", "-d", "--name", app, "--network", dockerNetwork, "-p", "127.0.0.1:55400:55400",
+    "--env-file", join(dir, "app.env"), image], true);
+}
+
+function startProvider() {
+  const fixture = join(dir, "supermailbox.mjs");
+  cpSync("scripts/fixtures/supermailbox.mjs", fixture);
+  run("docker", ["run", "-d", "--name", provider, "--network", dockerNetwork,
+    "-p", `127.0.0.1:${providerPort}:${providerPort}`, "--entrypoint", "node",
+    "--env", `PORT=${providerPort}`, "--env", `TEST_PROVIDER_KEY=${providerKey}`,
+    "-v", `${fixture}:/tmp/supermailbox.mjs:ro`, image, "/tmp/supermailbox.mjs"], true);
+}
+
+function startHookRelay() {
+  // GoTrue accepts plain HTTP hooks on loopback. Share its network namespace
+  // and forward to the app without changing Auth or publishing another port.
+  const forward = `
+    const { createServer, connect } = require("node:net");
+    createServer(client => {
+      const app = connect(55400, ${JSON.stringify(app)});
+      client.on("error", () => app.destroy());
+      app.on("error", () => client.destroy());
+      client.pipe(app).pipe(client);
+    }).listen(55400, "127.0.0.1");
+  `;
+  run("docker", ["run", "-d", "--name", hookRelay, "--network", `container:${authContainer}`,
+    "--entrypoint", "node", image, "-e", forward], true);
 }
 
 async function assertMember(jar, expectedId) {
@@ -162,9 +179,7 @@ async function assertMember(jar, expectedId) {
   return member.id;
 }
 
-let smtpServer;
 try {
-  smtpServer = await startSmtpCapture();
   run("docker", ["build", "-t", image, "."]);
   cpSync("supabase", join(dir, "supabase"), {
     recursive: true,
@@ -178,20 +193,35 @@ try {
     .replaceAll("localhost:3000", "localhost:55400")
     // A test-only short lifetime enters the SDK refresh window in ~30 seconds.
     .replace("[auth]\n", "[auth]\njwt_expiry = 120\n")
-    .replace(
-      "[auth.email]\n",
-      `[auth.email.smtp]\nenabled = true\nhost = "host.docker.internal"\nport = ${smtpPort}\nuser = "test"\npass = "test"\nadmin_email = "auth@example.test"\nsender_name = "Like It Out"\n\n[auth.email]\nmax_frequency = "10s"\n`,
-    );
+    .replace("[auth.email]\n", "[auth.email]\nmax_frequency = \"10s\"\n") +
+    `\n[auth.hook.send_email]\nenabled = true\nuri = "http://127.0.0.1:55400/api/auth/send-email"\nsecrets = "env(SUPABASE_SEND_EMAIL_HOOK_SECRET)"\n`;
   writeFileSync(configFile, localConfig);
   localStackStarted = true;
   cli("start", "--exclude", "realtime,storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor,mailpit");
   const status = JSON.parse(cli("status", "-o", "json"));
   const key = status.PUBLISHABLE_KEY;
   assert.ok(key, "The disposable stack supplied a publishable key");
-  writeFileSync(join(dir, "app.env"), `SUPABASE_URL=${authUrl}\nSUPABASE_PUBLISHABLE_KEY=${key}\nAPP_ORIGIN=${origin}\nAPP_INVITE_ONLY=false\nHOSTNAME=127.0.0.1\nPORT=55400\n`, {mode:0o600});
+  writeFileSync(join(dir, "app.env"), [
+    `SUPABASE_URL=${internalAuthUrl}`,
+    `SUPABASE_PUBLISHABLE_KEY=${key}`,
+    `APP_ORIGIN=${origin}`,
+    "APP_INVITE_ONLY=false",
+    "HOSTNAME=0.0.0.0",
+    "PORT=55400",
+    "MAIL_ON=true",
+    `SUPABASE_SEND_EMAIL_HOOK_SECRET=${hookSecret}`,
+    `SUPERMAILBOX_BASE_URL=http://${provider}:${providerPort}`,
+    `SUPERMAILBOX_API_KEY=${providerKey}`,
+    "SUPERMAILBOX_MODE=transactional",
+    "SUPERMAILBOX_AUTH_TEMPLATE_KEY=test-verification",
+    "SUPERMAILBOX_MAGIC_LINK_TEMPLATE_KEY=test-magic-link",
+  ].join("\n"), { mode: 0o600 });
 
+  startProvider();
+  await ready(providerUrl + "/test/state", providerHeaders);
   startApp();
   await ready(origin + "/sign-in");
+  startHookRelay();
 
   const aliasUrl = "http://127.0.0.1:55400/sign-in";
   const alias = await request(aliasUrl, new Map(), { headers: { accept: "text/html" } });
@@ -211,17 +241,87 @@ try {
   }
   assert.equal(internalRequest.status, 401, "Internal Flight requests skip the loopback browser redirect");
 
+  const signupAction = getAction(await request("/sign-up").then(response => response.text()));
+  const signin = getAction(await request("/sign-in").then(response => response.text()));
+  const signupEmail = "signup-regression@example.test";
+  const signupPassword = "Synthetic-password-123!";
+  const signupFields = {
+    origin_path: "/sign-up",
+    mode: "signup",
+    password: signupPassword,
+    confirm_password: signupPassword,
+    display_name: "Verification Test",
+    phone_number: "+910000000000",
+    niche: "education",
+    language: "en",
+  };
+  const created = await submit("/sign-up", signupAction, new Map(), { ...signupFields, email: signupEmail });
+  assert.equal(redirectTarget(created).searchParams.get("status"), "verify-sent");
+  const signupState = await providerState();
+  const signupAttempts = signupState.attempts.filter(mail => mail.to === signupEmail);
+  assert.equal(signupAttempts.length, 2, "One quick retry follows a transient provider failure");
+  assert.ok(signupAttempts[0].idempotencyKey.startsWith("supabase-auth-"));
+  assert.equal(signupAttempts[0].idempotencyKey, signupAttempts[1].idempotencyKey);
+  assert.equal(signupState.accepted.find(mail => mail.to === signupEmail)?.templateKey, "test-verification");
+  const passwordFields = { email: signupEmail, password: signupPassword, auth_method: "password" };
+  const unverified = await submit("/sign-in", signin, new Map(), passwordFields);
+  assert.equal(redirectTarget(unverified).searchParams.get("status"), "unverified");
+
+  const resendFields = { email: signupEmail, mode: "resend" };
+  const earlyResend = await submit("/sign-in", signin, new Map(), resendFields);
+  assert.equal(redirectTarget(earlyResend).searchParams.get("status"), "verify-throttled");
+  const earlyResendPage = await request(redirectTarget(earlyResend)).then(response => response.text());
+  assert.match(earlyResendPage, /name="mode" value="resend"/);
+
+  const rejected = await submit("/sign-up", signupAction, new Map(), {
+    ...signupFields,
+    email: "rejected-provider@example.test",
+  });
+  assert.equal(redirectTarget(rejected).searchParams.get("status"), "email-unavailable");
+  const slow = await submit("/sign-up", signupAction, new Map(), {
+    ...signupFields,
+    email: "slow-provider@example.test",
+  });
+  assert.equal(redirectTarget(slow).searchParams.get("status"), "email-unavailable");
+  const failureState = await providerState();
+  assert.equal(failureState.attempts.filter(mail => mail.to === "rejected-provider@example.test").length, 1);
+  assert.equal(failureState.attempts.filter(mail => mail.to === "slow-provider@example.test").length, 1);
+  assert.equal(failureState.accepted.filter(mail => /^(rejected|slow)-provider@/.test(mail.to)).length, 0);
+
+  await delay(5500);
+  await setResendRejection(true);
+  const failedResend = await submit("/sign-in", signin, new Map(), resendFields);
+  assert.equal(redirectTarget(failedResend).searchParams.get("status"), "verify-resend-failed");
+  const failedResendPage = await request(redirectTarget(failedResend)).then(response => response.text());
+  assert.match(failedResendPage, /name="mode" value="resend"/);
+
+  await setResendRejection(false);
+  const signupJar = new Map();
+  const resent = await submit("/sign-in", signin, signupJar, resendFields);
+  assert.equal(redirectTarget(resent).searchParams.get("status"), "verify-resent");
+  const verificationLink = await capturedLink(signupEmail, "signup");
+  const signupCallback = await followLink(verificationLink, signupJar);
+  assert.equal(redirectTarget(signupCallback).pathname, "/dashboard", "The resent email verifies the account in the requesting browser");
+  const signupId = await assertMember(signupJar);
+
+  const passwordJar = new Map();
+  assert.equal(redirectTarget(await submit("/sign-in", signin, passwordJar, passwordFields)).pathname, "/dashboard");
+  await assertMember(passwordJar, signupId);
+  const signupWallet = await request("/api/v1/wallet", signupJar).then(response => response.json());
+  assert.equal(signupWallet.available, 100);
+  console.log("Password signup, email verification and resend, provider retry and failure handling, and welcome credit passed.");
+
   const jar = new Map();
-  const signin = getAction(await request("/sign-in").then(r => r.text()));
   const email = "session-regression@example.test";
   const first = await submit("/sign-in", signin, jar, { email });
   assert.equal(redirectTarget(first).searchParams.get("status"), "sent");
   const duplicate = await submit("/sign-in", signin, jar, { email });
   assert.equal(redirectTarget(duplicate).searchParams.get("status"), "throttled");
 
-  const callback = await followMagicLink(email, jar);
+  // Supabase sends a signup confirmation for the first OTP request on a new email.
+  const callback = await followLink(await capturedLink(email, "signup"), jar);
   assert.equal(redirectTarget(callback).pathname, "/dashboard", "The original link works after a rejected resend");
-  const sessionCookies = callback.headers.getSetCookie().filter(c => /^like-it-out-auth-55421(?:[.=])/.test(c));
+  const sessionCookies = callback.headers.getSetCookie().filter(c => c.startsWith(`sb-${kongHost}-auth-token`));
   assert.ok(sessionCookies.length);
   assert.ok(sessionCookies.every(c => /;\s*HttpOnly/i.test(c) && /;\s*SameSite=Lax/i.test(c)));
   const id = await assertMember(jar);
@@ -265,6 +365,7 @@ try {
   await ready(origin + "/");
   await assertMember(activeJar, id);
   console.log("Application container restart preserved the session.");
+  run("docker", ["rm", "-f", hookRelay], true);
   run("docker", ["stop", "-t", "2", authContainer], true);
   const unavailable = await request("/api/v1/me", activeJar);
   assert.equal(unavailable.status, 503, "An Auth outage is a retryable failure");
@@ -276,6 +377,7 @@ try {
   console.log("Auth outage kept the session cookie and rendered a retry state.");
   run("docker", ["start", authContainer], true);
   await ready(authUrl + "/auth/v1/settings", { apikey: key });
+  startHookRelay();
   await assertMember(activeJar, id);
 
   const independent = new Map();
@@ -316,9 +418,19 @@ try {
   assert.equal(fees.length, 4);
   assert.ok(fees.every(t => t.amount === -25));
   console.log("Publication fee, free drafts, wallet history and concurrent spend protection passed.");
+} catch (error) {
+  const appLogs = spawnSync("docker", ["logs", "--tail", "30", app], { encoding: "utf8" });
+  const authLogs = spawnSync("docker", ["logs", "--tail", "30", authContainer], { encoding: "utf8" });
+  const diagnostics = [appLogs, authLogs].flatMap(log => `${log.stdout ?? ""}\n${log.stderr ?? ""}`.match(
+      /supermailbox_(?:rejected|timeout|unreachable)|email_hook_unconfigured|incomplete_email_event|invalid_webhook_signature|hook_timeout(?:_after_retry)?|connection refused|no such host|context deadline exceeded|bad webhook|unexpected_failure|invalid hook/gi,
+    ) ?? []);
+  const state = await providerState().catch(() => null);
+  console.error("Auth test diagnostics", { providerAttempts: state?.attempts.length, events: [...new Set(diagnostics)] });
+  throw error;
 } finally {
-  smtpServer?.close();
-  try { run("docker", ["rm", "-f", app], true); } catch { /* Test app may not have started. */ }
+  for (const container of [hookRelay, app, provider]) {
+    try { run("docker", ["rm", "-f", container], true); } catch { /* Test container may not have started. */ }
+  }
   if (localStackStarted) {
     cli("stop", "--project-id", project, "--no-backup");
   }
